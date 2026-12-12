@@ -642,6 +642,7 @@ export default function InventoryTab({
         if (a.section !== b.section) return a.section.localeCompare(b.section);
         return a.active_ingredient.localeCompare(b.active_ingredient);
       });
+    }
 
     const dbMap = new Map<string, any>();
     dbItems.forEach((item) => {
