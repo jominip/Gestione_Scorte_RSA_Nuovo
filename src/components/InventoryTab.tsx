@@ -639,9 +639,9 @@ export default function InventoryTab({
         const orderA = FARMACI_SECTION_ORDER[a.section] || 50;
         const orderB = FARMACI_SECTION_ORDER[b.section] || 50;
         if (orderA !== orderB) return orderA - orderB;
+        if (a.section !== b.section) return a.section.localeCompare(b.section);
         return a.active_ingredient.localeCompare(b.active_ingredient);
       });
-    }
 
     const dbMap = new Map<string, any>();
     dbItems.forEach((item) => {
