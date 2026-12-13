@@ -470,28 +470,32 @@ const getItemsToMark = (kind: 'acc' | 'non') =>
                   <th className="px-2 py-2 text-center bg-teal-50/50 text-teal-800">targ. acc.</th>
                   <th className="px-2 py-2 text-center bg-slate-100 text-slate-800">targ. non acc</th>
                   <th className="px-2 py-2 text-center">Pezzi / Scatola</th>
-                  <th className="px-2 py-2 text-center bg-teal-100/60 text-teal-900">
-                    <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold">
-                      <input
-                        type="checkbox"
-                        checked={allFarmaciAccSelected}
-                        onChange={() => handleToggleSelectGroup(farmaciList, 'selectedAcc', allFarmaciAccSelected)}
-                        className="rounded border-teal-300 text-teal-600 focus:ring-teal-200 cursor-pointer"
-                      />
-                      ordinare acc.
-                    </label>
-                  </th>
-                  <th className="px-2 py-2 text-center bg-indigo-100/60 text-indigo-900">
-                    <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold">
-                      <input
-                        type="checkbox"
-                        checked={allFarmaciNonAccSelected}
-                        onChange={() => handleToggleSelectGroup(farmaciList, 'selectedNonAcc', allFarmaciNonAccSelected)}
-                        className="rounded border-indigo-300 text-indigo-600 focus:ring-indigo-200 cursor-pointer"
-                      />
-                      ordinare non
-                    </label>
-                  </th>
+                  {orderFilter !== 'non' && (
+                    <th className="px-2 py-2 text-center bg-teal-100/60 text-teal-900">
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold">
+                        <input
+                          type="checkbox"
+                          checked={allFarmaciAccSelected}
+                          onChange={() => handleToggleSelectGroup(farmaciList, 'selectedAcc', allFarmaciAccSelected)}
+                          className="rounded border-teal-300 text-teal-600 focus:ring-teal-200 cursor-pointer"
+                        />
+                        ordinare acc.
+                      </label>
+                    </th>
+                  )}
+                  {orderFilter !== 'acc' && (
+                    <th className="px-2 py-2 text-center bg-indigo-100/60 text-indigo-900">
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold">
+                        <input
+                          type="checkbox"
+                          checked={allFarmaciNonAccSelected}
+                          onChange={() => handleToggleSelectGroup(farmaciList, 'selectedNonAcc', allFarmaciNonAccSelected)}
+                          className="rounded border-indigo-300 text-indigo-600 focus:ring-indigo-200 cursor-pointer"
+                        />
+                        ordinare non
+                      </label>
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody>
