@@ -284,6 +284,7 @@ const allAltreSelected = altreList.length > 0 && altreList.every((i) => i.select
           qty_1: 0,
           qty_2: 0,
           qty_3: 0,
+          qty_pl: 0,
           hidden: false
         }]);
       dbError = error;
