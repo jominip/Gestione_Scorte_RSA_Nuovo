@@ -451,7 +451,13 @@ const getItemsToMark = (kind: 'acc' | 'non') =>
   };
 
   const handleExport = () => {
-    const base = processedItems.filter((i) => !i.hidden && i.category === (soloPresidi ? 'presidio' : 'farmaco'));
+    const base = processedItems.filter((i) => {
+      if (i.hidden) return false;
+      if (i.category !== (soloPresidi ? 'presidio' : 'farmaco')) return false;
+      if (showAntibioticOnly && !isAntibiotic(i)) return false;
+      if (!soloPresidi && showUrgentOnly && !i.isUrgent) return false;
+      return true;
+    });
     if (soloPresidi || orderFilter === 'all') {
       exportOrderExcel(base);
       return;
