@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { RefreshCw, Search } from 'lucide-react';
+import { Check, RefreshCw, Search } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 
 type Prelievo = {
@@ -9,6 +9,7 @@ type Prelievo = {
   farmaco: string | null;
   piano: string;
   scatole: number;
+  visto?: boolean;
 };
 
 const PIANI = ['PT', '1', '2', '3', 'MC', 'PL'];
