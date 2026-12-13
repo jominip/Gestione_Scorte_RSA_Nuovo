@@ -15,53 +15,7 @@ export default function OrdiniTab({ medications, onMedicationUpdated, soloPresid
   const [search, setSearch] = useState('');
     const [showOnlyToOrder, setShowOnlyToOrder] = useState(!soloPresidi);
   const [showAntibioticOnly, setShowAntibioticOnly] = useState(false);
-const [saveError, const [saveError, setSaveError] = useState<string | null>(null);
-  // Stato locale blindato per preservare i numeri digitati senza reset improvvisi
-  const [orderState, setOrderState] = useState<{
-    [id: string]: {
-      targAcc?: number;
-      targNonAcc?: number;
-      orderAcc?: number;
-      orderNonAcc?: number;
-      selectedAcc?: boolean;
-      selectedNonAcc?: boolean;
-      packSize?: number;
-    };
-  }>({});
-
-  const processedItems = useMemo(() => {
-    return medications.map((med) => {
-      const g = totalQty(med);
-      const state = orderState[med.id] || {};
-
-      const targAcc = state.targAcc !== undefined ? state.targAcc : (med.targ_acc ?? 0);
-      const targNonAcc = state.targNonAcc !== undefined ? state.targNonAcc : (med.targ_non_acc ?? 0);
-      const packSize = state.packSize !== undefined ? state.packSize : (med.pack_size ?? 1);
-
-      const suggestedAcc = med.category === 'presidio' ? (med.order_qty ?? 0) : Math.max(0, targAcc - g);
-      const giacenzaResidua = Math.max(0, g - targAcc);
-      const suggestedNonAcc = Math.max(0, targNonAcc - giacenzaResidua);
-
-      const orderAcc = state.orderAcc !== undefined ? state.orderAcc : suggestedAcc;
-      const orderNonAcc = state.orderNonAcc !== undefined ? state.orderNonAcc : suggestedNonAcc;
-
-      const selectedAcc = state.selectedAcc !== undefined ? state.selectedAcc : orderAcc > 0;
-      const selectedNonAcc = state.selectedNonAcc !== undefined ? state.selectedNonAcc : orderNonAcc > 0;
-
-      return {
-        ...med,
-        giacenza: g,
-        targAcc,
-        targNonAcc,
-        pack_size: packSize,
-        orderAcc,
-        orderNonAcc,
-        selectedAcc,
-        selectedNonAcc,
-        needsOrder: orderAcc > 0 || orderNonAcc > 0,
-      };
-    });
-  }, [medications, orderState]);
+const [saveError, setSaveError] = useState<string | null>(null);
   // Stato locale blindato per preservare i numeri digitati senza reset improvvisi
   const [orderState, setOrderState] = useState<{
     [id: string]: {
