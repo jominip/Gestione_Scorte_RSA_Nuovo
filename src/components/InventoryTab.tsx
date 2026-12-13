@@ -869,6 +869,12 @@ export default function InventoryTab({
       includeCommercialName,
       includeType,
     });
+    if (floorFilter === 'all') {
+      try {
+        localStorage.setItem('rsa_last_backup', String(Date.now()));
+      } catch {}
+      window.dispatchEvent(new Event('rsa-backup-done'));
+    }
   };
 
   const handleAddSubmit = async (e: React.FormEvent) => {
