@@ -160,6 +160,62 @@ export default function PrelievoPage() {
     setRighe((prev) => (prev.length > 1 ? prev.filter((r) => r.key !== key) : prev));
   };
 
+  const apriSegnalazione = () => {
+    const prima = righe[0];
+    setSegnFarmaco(prima?.query?.trim() || '');
+    setSegnPiano(prima?.piano || '');
+    setSegnScatole(prima?.scatole || '');
+    setSegnErrore('');
+    setSegnMsgErr(null);
+    setMessaggio(null);
+    setSegnAperta(true);
+  };
+
+  const inviaSegnalazione = async () => {
+    setSegnMsgErr(null);
+    const nomePulito = nome.trim();
+    if (!nomePulito) {
+      setSegnMsgErr('Scrivi il tuo nome.');
+      return;
+    }
+    if (!segnErrore.trim()) {
+      setSegnMsgErr('Scrivi cosa è successo.');
+      return;
+    }
+
+    try {
+      localStorage.setItem(NAME_KEY, nomePulito);
+    } catch {
+      // niente: il nome non verrà ricordato
+    }
+
+    setSegnSending(true);
+    const { data, error } = await supabase.rpc('invia_segnalazione_prelievo', {
+      p_collega: nomePulito,
+      p_farmaco: segnFarmaco.trim(),
+      p_piano: segnPiano,
+      p_scatole: segnScatole.trim(),
+      p_errore: segnErrore.trim(),
+    });
+    setSegnSending(false);
+
+    if (error || !data) {
+      setSegnMsgErr('Errore invio segnalazione: ' + (error?.message || 'riprova'));
+      return;
+    }
+
+    setSegnAperta(false);
+    setSegnFarmaco('');
+    setSegnPiano('');
+    setSegnScatole('');
+    setSegnErrore('');
+    setMessaggio({
+      tipo: 'ok',
+      testo: 'Segnalazione inviata. Verrà controllata dall\'infermiere.',
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const salva = async () => {
     setMessaggio(null);
     const nomePulito = nome.trim();
