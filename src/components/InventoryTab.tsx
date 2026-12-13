@@ -429,6 +429,7 @@ export default function InventoryTab({
   const [showHidden, setShowHidden] = useState(false);
   const [showLowOnly, setShowLowOnly] = useState(false);
   const [showAntibioticOnly, setShowAntibioticOnly] = useState(false);
+  const [showTopiciOnly, setShowTopiciOnly] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [receiveOpen, setReceiveOpen] = useState(false);
   const [floorFilter, setFloorFilter] = useState<string>('all');
