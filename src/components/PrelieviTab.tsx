@@ -55,6 +55,10 @@ export default function PrelieviTab() {
   const [confermaTuttiVisti, setConfermaTuttiVisti] = useState(false);
   const [segnandoTutti, setSegnandoTutti] = useState(false);
 
+  const [segnalazioni, setSegnalazioni] = useState<Segnalazione[]>([]);
+  const [mostraChiuse, setMostraChiuse] = useState(false);
+  const [aggiornandoSegn, setAggiornandoSegn] = useState<Set<number>>(new Set());
+
   const carica = useCallback(async () => {
     const { data, error } = await supabase
       .from('prelievi_log')
