@@ -15,6 +15,47 @@ function MainApp() {
   const [activeTab, setActiveTab] = useState<Tab>('farmacia');
   const [refreshing, setRefreshing] = useState(false);
   const [ordiniPresidiOpen, setOrdiniPresidiOpen] = useState(false);
+  const [showBackupReminder, setShowBackupReminder] = useState(false);
+  const [backupDaysAgo, setBackupDaysAgo] = useState<number | null>(null);
+
+  useEffect(() => {
+    const checkBackup = () => {
+      try {
+        if (sessionStorage.getItem('rsa_backup_snooze') === '1') {
+          setShowBackupReminder(false);
+          return;
+        }
+        const raw = localStorage.getItem('rsa_last_backup');
+        if (!raw) {
+          setBackupDaysAgo(null);
+          setShowBackupReminder(true);
+          return;
+        }
+        const diffDays = Math.floor((Date.now() - Number(raw)) / (1000 * 60 * 60 * 24));
+        setBackupDaysAgo(diffDays);
+        setShowBackupReminder(diffDays >= 7);
+      } catch {
+        setShowBackupReminder(false);
+      }
+    };
+    checkBackup();
+    window.addEventListener('rsa-backup-done', checkBackup);
+    return () => window.removeEventListener('rsa-backup-done', checkBackup);
+  }, []);
+
+  const markBackupDone = () => {
+    try {
+      localStorage.setItem('rsa_last_backup', String(Date.now()));
+    } catch {}
+    setShowBackupReminder(false);
+  };
+
+  const snoozeBackupReminder = () => {
+    try {
+      sessionStorage.setItem('rsa_backup_snooze', '1');
+    } catch {}
+    setShowBackupReminder(false);
+  };
   const fetchMedications = useCallback(async () => {
     const { data, error } = await supabase
       .from('medications')
