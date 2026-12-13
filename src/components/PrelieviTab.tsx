@@ -313,8 +313,8 @@ export default function PrelieviTab() {
             {righe.length >= 500 ? ' (mostrati gli ultimi 500)' : ''}
           </p>
 
-          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-            <table className="w-full min-w-[660px] text-sm">
+<div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+            <table className="w-full min-w-[740px] text-sm">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                   <th className="w-8 px-2 py-2.5 text-center">
@@ -334,6 +334,7 @@ export default function PrelieviTab() {
                   ))}
                   <th className="px-3 py-2.5 text-left">Collega</th>
                   <th className="px-3 py-2.5 text-left">Data</th>
+                  <th className="px-3 py-2.5 text-center">Stato</th>
                 </tr>
               </thead>
               <tbody>
@@ -343,7 +344,7 @@ export default function PrelieviTab() {
                     <tr
                       key={r.id}
                       className={`border-b border-slate-100 last:border-b-0 ${
-                        scelto ? 'bg-red-50' : ''
+                        scelto ? 'bg-red-50' : !r.visto ? 'bg-amber-50/70' : ''
                       }`}
                     >
                       <td className="px-2 py-2.5 text-center">
@@ -369,6 +370,26 @@ export default function PrelieviTab() {
                       <td className="whitespace-nowrap px-3 py-2.5 text-slate-700">{r.collega}</td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-xs text-slate-500">
                         {formatData(r.created_at)}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-center">
+                        <button
+                          type="button"
+                          onClick={() => toggleVisto(r)}
+                          disabled={aggiornandoVisto.has(r.id)}
+                          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition disabled:opacity-50 ${
+                            r.visto
+                              ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                              : 'border-amber-300 bg-amber-100 text-amber-900 hover:bg-amber-200'
+                          }`}
+                          title={
+                            r.visto
+                              ? 'Già controllato (clicca per rimettere da controllare)'
+                              : 'Segna come controllato'
+                          }
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                          {r.visto ? 'Visto' : 'Conferma'}
+                        </button>
                       </td>
                     </tr>
                   );
