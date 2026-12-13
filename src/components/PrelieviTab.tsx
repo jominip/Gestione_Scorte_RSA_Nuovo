@@ -60,17 +60,29 @@ export default function PrelieviTab() {
   const [aggiornandoSegn, setAggiornandoSegn] = useState<Set<number>>(new Set());
 
   const carica = useCallback(async () => {
-    const { data, error } = await supabase
-      .from('prelievi_log')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(500);
-    if (error) {
-      setErrore('Errore nel caricamento dei prelievi: ' + error.message);
+    const [prelRes, segnRes] = await Promise.all([
+      supabase
+        .from('prelievi_log')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(500),
+      supabase
+        .from('prelievi_segnalazioni')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(100),
+    ]);
+    if (prelRes.error) {
+      setErrore('Errore nel caricamento dei prelievi: ' + prelRes.error.message);
       return;
     }
-    setErrore(null);
-    setRighe((data as Prelievo[]) ?? []);
+    if (segnRes.error) {
+      setErrore('Errore nel caricamento delle segnalazioni: ' + segnRes.error.message);
+    } else {
+      setErrore(null);
+      setSegnalazioni((segnRes.data as Segnalazione[]) ?? []);
+    }
+    setRighe((prelRes.data as Prelievo[]) ?? []);
   }, []);
 
   useEffect(() => {
