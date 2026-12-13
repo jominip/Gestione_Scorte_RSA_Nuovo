@@ -19,6 +19,7 @@ const [saveError, setSaveError] = useState<string | null>(null);
   const [confirmOrderKind, setConfirmOrderKind] = useState<'acc' | 'non' | null>(null);
   const [markingOrder, setMarkingOrder] = useState(false);
   const [orderFilter, setOrderFilter] = useState<'all' | 'acc' | 'non'>('all');
+  const [showUrgentOnly, setShowUrgentOnly] = useState(false);
   // Stato locale blindato per preservare i numeri digitati senza reset improvvisi
   const [orderState, setOrderState] = useState<{
     [id: string]: {
@@ -29,6 +30,7 @@ const [saveError, setSaveError] = useState<string | null>(null);
       selectedAcc?: boolean;
       selectedNonAcc?: boolean;
       packSize?: number;
+      manualOrder?: boolean;
     };
   }>({});
 
