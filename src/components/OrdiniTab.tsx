@@ -718,6 +718,21 @@ const getItemsToMark = (kind: 'acc' | 'non') =>
                           <td className="px-2 py-1.5 text-slate-600">{item.dosage || '—'}</td>
                           <td className="px-2 py-1.5 text-slate-500">{item.commercial_name || '—'}</td>
                           <td className="px-2 py-1.5 text-center font-bold text-teal-700">{item.giacenza}</td>
+                          <td className="px-2 py-1.5 text-center bg-teal-50/30">
+                            <input
+                              type="number"
+                              min="0"
+                              value={item.targAcc}
+                              onChange={(e) => handleTargetLocalChange(item.id, 'targAcc', parseInt(e.target.value, 10) || 0)}
+                              onBlur={(e) => handleTargetSave(item, 'targAcc', parseInt(e.target.value, 10) || 0)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  (e.target as HTMLInputElement).blur();
+                                }
+                              }}
+                              className="w-12 text-center border border-teal-300 rounded px-1 py-0.5 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-teal-500 bg-white"
+                            />
+                          </td>
                           <td className="px-2 py-1.5 bg-teal-50/40">
                             <div className="flex items-center justify-center gap-1.5">
                               <input
