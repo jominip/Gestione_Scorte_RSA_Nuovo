@@ -144,6 +144,74 @@ export default function PrelieviTab() {
     await carica();
   };
 
+  const toggleVisto = async (r: Prelievo) => {
+    const nuovoStato = !r.visto;
+    setErrore(null);
+    setAggiornandoVisto((prev) => {
+      const next = new Set(prev);
+      next.add(r.id);
+      return next;
+    });
+
+    const { data, error } = await supabase.rpc('segna_prelievi_visti', {
+      p_ids: [r.id],
+      p_visto: nuovoStato,
+    });
+
+    setAggiornandoVisto((prev) => {
+      const next = new Set(prev);
+      next.delete(r.id);
+      return next;
+    });
+
+    if (error) {
+      setErrore('Errore salvataggio visto: ' + error.message);
+      return;
+    }
+    if (!Array.isArray(data) || data.length === 0) {
+      setErrore('Salvataggio visto non riuscito (nessuna riga aggiornata).');
+      return;
+    }
+
+    setRighe((prev) =>
+      prev.map((item) => (item.id === r.id ? { ...item, visto: nuovoStato } : item))
+    );
+  };
+
+  const segnaTuttiVisti = async () => {
+    if (nuoviIds.length === 0) {
+      setConfermaTuttiVisti(false);
+      return;
+    }
+    setSegnandoTutti(true);
+    setErrore(null);
+    setOkMsg(null);
+
+    const { data, error } = await supabase.rpc('segna_prelievi_visti', {
+      p_ids: nuoviIds,
+      p_visto: true,
+    });
+
+    setSegnandoTutti(false);
+    if (error) {
+      setErrore('Errore nel segnare tutti come visti: ' + error.message);
+      return;
+    }
+    if (!Array.isArray(data) || data.length === 0) {
+      setErrore('Aggiornamento non riuscito (nessuna riga aggiornata).');
+      return;
+    }
+
+    const aggiornati = new Set(
+      data.map((row: { updated_id: number }) => Number(row.updated_id))
+    );
+    setRighe((prev) =>
+      prev.map((item) => (aggiornati.has(item.id) ? { ...item, visto: true } : item))
+    );
+    setConfermaTuttiVisti(false);
+    setOkMsg(`Segnati come visti ${aggiornati.size} prelievi.`);
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
