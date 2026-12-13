@@ -213,13 +213,14 @@ const allAltreSelected = altreList.length > 0 && altreList.every((i) => i.select
             item_type: item.item_type || 'Compresse',
             commercial_name: item.commercial_name || '—',
             pack_size: val,
-            category: 'farmaco',
+            category: item.category || 'farmaco',
             targ_acc: item.targAcc || 0,
             targ_non_acc: item.targNonAcc || 0,
             qty_pt: 0,
             qty_1: 0,
             qty_2: 0,
             qty_3: 0,
+            qty_pl: 0,
             hidden: false
           }]);
 
