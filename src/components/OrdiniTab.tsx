@@ -34,7 +34,7 @@ const [saveError, setSaveError] = useState<string | null>(null);
     };
   }>({});
 
-  const processedItems = useMemo(() => {
+const processedItems = useMemo(() => {
     return medications.map((med) => {
       const g = totalQty(med);
       const state = orderState[med.id] || {};
@@ -59,6 +59,7 @@ const [saveError, setSaveError] = useState<string | null>(null);
 
       const selectedAcc = state.selectedAcc !== undefined ? state.selectedAcc : orderAcc > 0;
       const selectedNonAcc = state.selectedNonAcc !== undefined ? state.selectedNonAcc : orderNonAcc > 0;
+      const isUrgent = g <= 2 || Boolean(state.manualOrder);
 
       return {
         ...med,
@@ -73,12 +74,13 @@ const [saveError, setSaveError] = useState<string | null>(null);
         orderNonAcc,
         selectedAcc,
         selectedNonAcc,
+        isUrgent,
         needsOrder: orderAcc > 0 || orderNonAcc > 0,
       };
     });
   }, [medications, orderState]);
 
-const filteredItems = useMemo(() => {
+  const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
 
     return processedItems.filter((item) => {
@@ -94,6 +96,10 @@ const filteredItems = useMemo(() => {
         );
       }
 
+      if (!soloPresidi && showUrgentOnly) {
+        return item.isUrgent;
+      }
+
       if (showOnlyToOrder) {
         if (!soloPresidi && orderFilter === 'acc') return item.orderAcc > 0;
         if (!soloPresidi && orderFilter === 'non') return item.orderNonAcc > 0;
@@ -102,21 +108,25 @@ const filteredItems = useMemo(() => {
 
       return true;
     });
-  }, [processedItems, search, showOnlyToOrder, showAntibioticOnly, soloPresidi, orderFilter]);
+  }, [processedItems, search, showOnlyToOrder, showAntibioticOnly, soloPresidi, orderFilter, showUrgentOnly]);
 
-    const farmaciList = useMemo(() => (soloPresidi ? [] : filteredItems.filter((i) => i.category === 'farmaco' && categoriaSpeciale(i) === null)), [filteredItems, soloPresidi]);
+  const farmaciList = useMemo(() => (soloPresidi ? [] : filteredItems.filter((i) => i.category === 'farmaco' && categoriaSpeciale(i) === null)), [filteredItems, soloPresidi]);
   const presidiList = useMemo(() => filteredItems.filter((i) => i.category === 'presidio'), [filteredItems]);
-  const altreList = useMemo(() => (soloPresidi ? [] : filteredItems.filter((i) => categoriaSpeciale(i) !== null)), [filteredItems, soloPresidi]);
+  const altreList = useMemo(() => (soloPresidi ? [] : filteredItems.filter((i) => i.category === 'farmaco' && categoriaSpeciale(i) !== null)), [filteredItems, soloPresidi]);
   const totalToOrderCount = useMemo(() => {
     return processedItems.filter((i) => {
       if (i.hidden) return false;
       if (soloPresidi) return i.category === 'presidio' && i.needsOrder;
       if (i.category !== 'farmaco') return false;
+      if (showUrgentOnly) {
+        if (orderFilter === 'non' && categoriaSpeciale(i) !== null) return false;
+        return i.isUrgent;
+      }
       if (orderFilter === 'acc') return i.orderAcc > 0;
       if (orderFilter === 'non') return categoriaSpeciale(i) === null && i.orderNonAcc > 0;
       return i.needsOrder;
     }).length;
-  }, [processedItems, soloPresidi, orderFilter]);
+  }, [processedItems, soloPresidi, orderFilter, showUrgentOnly]);
 
   // Stati selezione separati per Farmaci
   const allFarmaciAccSelected = farmaciList.length > 0 && farmaciList.every((i) => i.selectedAcc);
