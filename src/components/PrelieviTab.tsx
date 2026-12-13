@@ -72,14 +72,20 @@ export default function PrelieviTab() {
     setRefreshing(false);
   };
 
+  const nuoviIds = useMemo(
+    () => righe.filter((r) => !r.visto).map((r) => r.id),
+    [righe]
+  );
+
   const filtrate = useMemo(() => {
     const parole = normalizza(cerca).split(/\s+/).filter(Boolean);
-    if (parole.length === 0) return righe;
     return righe.filter((r) => {
+      if (soloNuovi && r.visto) return false;
+      if (parole.length === 0) return true;
       const testo = normalizza(`${r.collega} ${r.farmaco || ''} ${r.piano}`);
       return parole.every((p) => testo.includes(p));
     });
-  }, [righe, cerca]);
+  }, [righe, cerca, soloNuovi]);
 
   // MC compare solo se c'è almeno un prelievo da lì
   const pianiVisibili = useMemo(() => {
