@@ -262,6 +262,31 @@ function MainApp() {
       </header>
 
       <main className="mx-auto max-w-6xl px-4 sm:px-6 py-6">
+        {showBackupReminder && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
+            <span>
+              <b>Promemoria backup:</b> ricordati di premere{' '}
+              <b>Esporta tutti in Excel</b> per salvare una copia di sicurezza
+              {backupDaysAgo !== null ? ` (ultimo esportato ${backupDaysAgo} giorni fa)` : ''}.
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={markBackupDone}
+                className="rounded-lg bg-amber-600 px-2.5 py-1 font-bold text-white hover:bg-amber-700"
+              >
+                Già esportato
+              </button>
+              <button
+                type="button"
+                onClick={snoozeBackupReminder}
+                className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-medium text-amber-900 hover:bg-amber-100"
+              >
+                Dopo
+              </button>
+            </div>
+          </div>
+        )}
         {error && (
           <div className="mb-4 flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4">
             <p className="text-sm text-red-700 flex-1">{error}</p>
