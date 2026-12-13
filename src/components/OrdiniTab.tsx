@@ -311,13 +311,15 @@ const allAltreSelected = altreList.length > 0 && altreList.every((i) => i.select
   }
 };
 
-  const handleOrderQtyChange = (id: string, field: 'orderAcc' | 'orderNonAcc', delta: number) => {
+const handleOrderQtyChange = (id: string, field: 'orderAcc' | 'orderNonAcc', delta: number) => {
     setOrderState((prev) => {
       const curr = prev[id] || {};
       const item = processedItems.find((i) => i.id === id);
       const currentVal = field === 'orderAcc' ? (curr.orderAcc ?? item?.orderAcc ?? 0) : (curr.orderNonAcc ?? item?.orderNonAcc ?? 0);
       const newVal = Math.max(0, currentVal + delta);
 
+      const nextOrderAcc = field === 'orderAcc' ? newVal : (curr.orderAcc ?? item?.orderAcc ?? 0);
+      const nextOrderNonAcc = field === 'orderNonAcc' ? newVal : (curr.orderNonAcc ?? item?.orderNonAcc ?? 0);
       const otherField = field === 'orderAcc' ? 'selectedAcc' : 'selectedNonAcc';
 
       // Persisti order_qty sul database solo per i presidi (campo "Scatole da ordinare")
@@ -335,9 +337,10 @@ const allAltreSelected = altreList.length > 0 && altreList.every((i) => i.select
           ...curr,
           targAcc: curr.targAcc ?? item?.targAcc ?? 0,
           targNonAcc: curr.targNonAcc ?? item?.targNonAcc ?? 0,
-          orderAcc: field === 'orderAcc' ? newVal : (curr.orderAcc ?? item?.orderAcc ?? 0),
-          orderNonAcc: field === 'orderNonAcc' ? newVal : (curr.orderNonAcc ?? item?.orderNonAcc ?? 0),
+          orderAcc: nextOrderAcc,
+          orderNonAcc: nextOrderNonAcc,
           [otherField]: newVal > 0,
+          manualOrder: nextOrderAcc > 0 || nextOrderNonAcc > 0,
         },
       };
     });
