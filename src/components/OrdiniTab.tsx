@@ -686,7 +686,7 @@ const getItemsToMark = (kind: 'acc' | 'non') =>
                   return (
                     <React.Fragment key={cat}>
                       <tr className="bg-slate-100">
-                        <td colSpan={5} className="px-3 py-1.5 font-bold text-slate-700 uppercase tracking-wide">
+                        <td colSpan={6} className="px-3 py-1.5 font-bold text-slate-700 uppercase tracking-wide">
                           {cat} ({righe.length})
                         </td>
                       </tr>
