@@ -1009,7 +1009,7 @@ const getItemsToMark = (kind: 'acc' | 'non') =>
       </div>
 
                   {!soloPresidi && renderFarmaciTable(farmaciList)}
-      {!soloPresidi && renderAltreTable(altreList)}
+      {!soloPresidi && orderFilter !== 'non' && renderAltreTable(altreList)}
       {soloPresidi && renderPresidiTable(presidiList)}
     </div>
   );
