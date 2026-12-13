@@ -41,3 +41,10 @@ export function categoriaSpeciale(med: any): string | null {
   if (isAntibiotic(med)) return 'Antibiotici';
   return MAPPA_TIPI[norm(med.item_type)] ?? null;
 }
+
+// Vero per creme, pomate, gel, garze, polveri, collutori e soluzioni cutanee/vaginali.
+export function isTopico(med: any): boolean {
+  if (med.category !== 'farmaco') return false;
+  const t = norm(med.item_type);
+  return t in MAPPA_TIPI || t === 'unguento' || t === 'spray cutanea';
+}
