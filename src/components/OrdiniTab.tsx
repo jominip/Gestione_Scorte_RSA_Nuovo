@@ -577,57 +577,61 @@ const getItemsToMark = (kind: 'acc' | 'non') =>
                       />
                     </td>
 
-                    <td className="px-2 py-1.5 bg-teal-50/40">
-                      <div className="flex items-center justify-center gap-1.5">
-                        <input
-                          type="checkbox"
-                          checked={item.selectedAcc}
-                          onChange={() => handleToggleSelect(item.id, 'selectedAcc')}
-                          className="rounded border-teal-300 text-teal-600 focus:ring-teal-200 cursor-pointer"
-                        />
-                        <button
-                          onClick={() => handleOrderQtyChange(item.id, 'orderAcc', -1)}
-                          className="w-5 h-5 flex items-center justify-center bg-amber-100 hover:bg-amber-200 text-amber-800 rounded font-bold"
-                        >
-                          -
-                        </button>
-                        <span className="w-6 text-center font-bold text-slate-800">
-                          {item.selectedAcc && item.orderAcc > 0 ? item.orderAcc : '—'}
-                        </span>
-                        <button
-                          onClick={() => handleOrderQtyChange(item.id, 'orderAcc', 1)}
-                          className="w-5 h-5 flex items-center justify-center bg-teal-200 hover:bg-teal-300 text-teal-900 rounded font-bold"
-                        >
-                          +
-                        </button>
-                      </div>
-                    </td>
+                    {orderFilter !== 'non' && (
+                      <td className="px-2 py-1.5 bg-teal-50/40">
+                        <div className="flex items-center justify-center gap-1.5">
+                          <input
+                            type="checkbox"
+                            checked={item.selectedAcc}
+                            onChange={() => handleToggleSelect(item.id, 'selectedAcc')}
+                            className="rounded border-teal-300 text-teal-600 focus:ring-teal-200 cursor-pointer"
+                          />
+                          <button
+                            onClick={() => handleOrderQtyChange(item.id, 'orderAcc', -1)}
+                            className="w-5 h-5 flex items-center justify-center bg-amber-100 hover:bg-amber-200 text-amber-800 rounded font-bold"
+                          >
+                            -
+                          </button>
+                          <span className="w-6 text-center font-bold text-slate-800">
+                            {item.selectedAcc && item.orderAcc > 0 ? item.orderAcc : '—'}
+                          </span>
+                          <button
+                            onClick={() => handleOrderQtyChange(item.id, 'orderAcc', 1)}
+                            className="w-5 h-5 flex items-center justify-center bg-teal-200 hover:bg-teal-300 text-teal-900 rounded font-bold"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </td>
+                    )}
 
-                    <td className="px-2 py-1.5 bg-indigo-50/40">
-                      <div className="flex items-center justify-center gap-1.5">
-                        <input
-                          type="checkbox"
-                          checked={item.selectedNonAcc}
-                          onChange={() => handleToggleSelect(item.id, 'selectedNonAcc')}
-                          className="rounded border-indigo-300 text-indigo-600 focus:ring-indigo-200 cursor-pointer"
-                        />
-                        <button
-                          onClick={() => handleOrderQtyChange(item.id, 'orderNonAcc', -1)}
-                          className="w-5 h-5 flex items-center justify-center bg-amber-100 hover:bg-amber-200 text-amber-800 rounded font-bold"
-                        >
-                          -
-                        </button>
-                        <span className="w-6 text-center font-bold text-slate-800">
-                          {item.selectedNonAcc && item.orderNonAcc > 0 ? item.orderNonAcc : '—'}
-                        </span>
-                        <button
-                          onClick={() => handleOrderQtyChange(item.id, 'orderNonAcc', 1)}
-                          className="w-5 h-5 flex items-center justify-center bg-indigo-200 hover:bg-indigo-300 text-indigo-900 rounded font-bold"
-                        >
-                          +
-                        </button>
-                      </div>
-                    </td>
+                    {orderFilter !== 'acc' && (
+                      <td className="px-2 py-1.5 bg-indigo-50/40">
+                        <div className="flex items-center justify-center gap-1.5">
+                          <input
+                            type="checkbox"
+                            checked={item.selectedNonAcc}
+                            onChange={() => handleToggleSelect(item.id, 'selectedNonAcc')}
+                            className="rounded border-indigo-300 text-indigo-600 focus:ring-indigo-200 cursor-pointer"
+                          />
+                          <button
+                            onClick={() => handleOrderQtyChange(item.id, 'orderNonAcc', -1)}
+                            className="w-5 h-5 flex items-center justify-center bg-amber-100 hover:bg-amber-200 text-amber-800 rounded font-bold"
+                          >
+                            -
+                          </button>
+                          <span className="w-6 text-center font-bold text-slate-800">
+                            {item.selectedNonAcc && item.orderNonAcc > 0 ? item.orderNonAcc : '—'}
+                          </span>
+                          <button
+                            onClick={() => handleOrderQtyChange(item.id, 'orderNonAcc', 1)}
+                            className="w-5 h-5 flex items-center justify-center bg-indigo-200 hover:bg-indigo-300 text-indigo-900 rounded font-bold"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
