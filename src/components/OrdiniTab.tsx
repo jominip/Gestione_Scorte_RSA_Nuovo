@@ -413,9 +413,11 @@ const getItemsToMark = (kind: 'acc' | 'non') =>
             if (kind === 'acc') {
               delete curr.orderAcc;
               delete curr.selectedAcc;
+              curr.manualOrder = (curr.orderNonAcc ?? 0) > 0;
             } else {
               delete curr.orderNonAcc;
               delete curr.selectedNonAcc;
+              curr.manualOrder = (curr.orderAcc ?? 0) > 0;
             }
             next[item.id] = curr;
           }
