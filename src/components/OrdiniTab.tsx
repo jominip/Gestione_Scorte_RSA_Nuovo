@@ -661,7 +661,12 @@ const getItemsToMark = (kind: 'acc' | 'non') =>
                   <th className="px-2 py-2">Dosaggio</th>
                   <th className="px-2 py-2">Nome Commerciale</th>
                   <th className="px-2 py-2 text-center">Giacenza</th>
+                  <th className="px-2 py-2 text-center bg-teal-50/50 text-teal-800">targ. acc.</th>
                   <th className="px-2 py-2 text-center bg-teal-100/60 text-teal-900">
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold">
+                      <input
+                        type="checkbox"
+                        checked={allAltreSelected}
                     <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold">
                       <input
                         type="checkbox"
