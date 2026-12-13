@@ -295,6 +295,99 @@ export default function PrelieviTab() {
         </button>
       </div>
 
+      {segAperte.length > 0 && (
+        <div className="space-y-2 rounded-xl border border-red-300 bg-red-50 p-3">
+          <div className="flex items-center gap-2 text-sm font-bold text-red-800">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>
+              Segnalazioni errori dalle colleghe ({segAperte.length})
+            </span>
+          </div>
+          <div className="space-y-2">
+            {segAperte.map((s) => (
+              <div
+                key={s.id}
+                className="flex flex-col justify-between gap-2 rounded-lg border border-red-200 bg-white p-3 sm:flex-row sm:items-center"
+              >
+                <div className="space-y-1 text-sm">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-slate-900">{s.collega}</span>
+                    {s.piano && (
+                      <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-900">
+                        Piano {s.piano}
+                      </span>
+                    )}
+                    {s.scatole && (
+                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-700">
+                        Scatole: {s.scatole}
+                      </span>
+                    )}
+                    <span className="text-xs text-slate-400">
+                      {formatData(s.created_at)}
+                    </span>
+                  </div>
+                  {s.farmaco && (
+                    <p className="text-xs font-semibold text-slate-700">
+                      Farmaco: {s.farmaco}
+                    </p>
+                  )}
+                  <p className="font-medium text-red-700">{s.errore}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => toggleSegnalazioneVista(s)}
+                  disabled={aggiornandoSegn.has(s.id)}
+                  className="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  Segna risolta
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {segChiuse.length > 0 && (
+        <div>
+          <button
+            type="button"
+            onClick={() => setMostraChiuse((v) => !v)}
+            className="text-xs font-medium text-slate-500 underline"
+          >
+            {mostraChiuse
+              ? 'Nascondi segnalazioni risolte'
+              : `Vedi segnalazioni già risolte (${segChiuse.length})`}
+          </button>
+          {mostraChiuse && (
+            <div className="mt-2 space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3">
+              {segChiuse.map((s) => (
+                <div
+                  key={s.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600"
+                >
+                  <div>
+                    <b>{s.collega}</b>
+                    {s.farmaco ? ` · ${s.farmaco}` : ''}
+                    {s.piano ? ` · Piano ${s.piano}` : ''}
+                    {s.scatole ? ` · Scatole: ${s.scatole}` : ''} —{' '}
+                    <span className="text-slate-800">{s.errore}</span>{' '}
+                    <span className="text-slate-400">({formatData(s.created_at)})</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => toggleSegnalazioneVista(s)}
+                    disabled={aggiornandoSegn.has(s.id)}
+                    className="rounded border border-slate-300 px-2 py-0.5 text-[11px] font-medium text-slate-600 hover:bg-slate-100"
+                  >
+                    Riapri
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="relative">
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
         <input
