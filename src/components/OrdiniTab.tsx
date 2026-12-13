@@ -970,7 +970,7 @@ const getItemsToMark = (kind: 'acc' | 'non') =>
           </button>
 
           <span className="bg-amber-100 text-amber-800 font-bold px-2.5 py-1.5 rounded-lg text-xs">
-            {totalToOrderCount} voci da ordinare
+            {totalToOrderCount} {showUrgentOnly ? 'urgenze' : 'voci da ordinare'}
           </span>
 
                     {!soloPresidi && orderFilter !== 'non' && (
