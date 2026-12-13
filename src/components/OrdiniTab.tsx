@@ -45,10 +45,11 @@ const [saveError, setSaveError] = useState<string | null>(null);
       const targNonAcc = state.targNonAcc !== undefined ? state.targNonAcc : (med.targ_non_acc ?? 0);
       const packSize = state.packSize !== undefined ? state.packSize : (med.pack_size ?? 1);
 
+      const isSpecial = categoriaSpeciale(med) !== null;
       const baseAcc = med.category === 'presidio' ? (med.order_qty ?? 0) : Math.max(0, targAcc - g);
       const suggestedAcc = med.category === 'presidio' ? baseAcc : Math.max(0, baseAcc - inOrderAcc);
       const giacenzaResidua = Math.max(0, g - targAcc);
-      const baseNonAcc = Math.max(0, targNonAcc - giacenzaResidua);
+      const baseNonAcc = isSpecial ? 0 : Math.max(0, targNonAcc - giacenzaResidua);
       const suggestedNonAcc = med.category === 'presidio' ? baseNonAcc : Math.max(0, baseNonAcc - inOrderNonAcc);
 
       const orderAcc = state.orderAcc !== undefined ? state.orderAcc : suggestedAcc;
