@@ -293,10 +293,154 @@ export default function PrelievoPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <div className="mx-auto max-w-lg px-4 py-5">
-        <h1 className="text-xl font-bold text-slate-900">Prelievo scatole</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Scrivi il farmaco, le scatole e il piano da cui le hai prese.
-        </p>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="text-xl font-bold text-slate-900">Prelievo scatole</h1>
+            <p className="mt-1 text-sm text-slate-500">
+              Scrivi il farmaco, le scatole e il piano da cui le hai prese.
+            </p>
+          </div>
+          {!segnAperta && (
+            <button
+              type="button"
+              onClick={apriSegnalazione}
+              className="shrink-0 rounded-lg border border-amber-400 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 active:bg-amber-100"
+            >
+              Segnala errore
+            </button>
+          )}
+        </div>
+
+        {segnAperta && (
+          <div className="mt-4 space-y-3 rounded-xl border-2 border-amber-300 bg-amber-50/70 p-4 shadow-sm">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-amber-950">Segnala un errore</h2>
+              <button
+                type="button"
+                onClick={() => setSegnAperta(false)}
+                className="text-xs font-semibold text-slate-600 underline"
+              >
+                Chiudi
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                'Ho scaricato scatole sbagliate',
+                'Ho scelto il piano sbagliato',
+                'Manca un farmaco in elenco',
+              ].map((frase) => (
+                <button
+                  key={frase}
+                  type="button"
+                  onClick={() => setSegnErrore(frase)}
+                  className="rounded-full border border-amber-300 bg-white px-2.5 py-1 text-xs font-medium text-amber-900 active:bg-amber-100"
+                >
+                  {frase}
+                </button>
+              ))}
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Il tuo nome *
+              </label>
+              <input
+                type="text"
+                value={nome}
+                onChange={(e) => setNome(e.target.value)}
+                placeholder="Nome e cognome"
+                className={inputClass}
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Farmaco (se riguarda un farmaco)
+              </label>
+              <input
+                type="text"
+                value={segnFarmaco}
+                onChange={(e) => setSegnFarmaco(e.target.value)}
+                placeholder="Es. Tachipirina 1000"
+                className={inputClass}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Piano
+                </label>
+                <select
+                  value={segnPiano}
+                  onChange={(e) => setSegnPiano(e.target.value)}
+                  className={inputClass}
+                >
+                  <option value="">Scegli</option>
+                  {PIANI.map((p) => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Scatole
+                </label>
+                <input
+                  type="text"
+                  value={segnScatole}
+                  onChange={(e) => setSegnScatole(e.target.value)}
+                  placeholder="Es. 2 invece di 1"
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Cosa è successo? *
+              </label>
+              <textarea
+                rows={2}
+                value={segnErrore}
+                onChange={(e) => setSegnErrore(e.target.value)}
+                placeholder="Spiega breve (non scrivere nomi di ospiti)"
+                className={inputClass}
+              />
+              <p className="mt-1 text-[11px] text-slate-500">
+                Non scrivere mai nomi di ospiti.
+              </p>
+            </div>
+
+            {segnMsgErr && (
+              <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                {segnMsgErr}
+              </p>
+            )}
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setSegnAperta(false)}
+                disabled={segnSending}
+                className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-700"
+              >
+                Annulla
+              </button>
+              <button
+                type="button"
+                onClick={inviaSegnalazione}
+                disabled={segnSending}
+                className="flex-1 rounded-lg bg-amber-600 px-3 py-2.5 text-sm font-bold text-white active:bg-amber-700 disabled:opacity-50"
+              >
+                {segnSending ? 'Invio...' : 'Invia segnalazione'}
+              </button>
+            </div>
+          </div>
+        )}
 
         {messaggio && (
           <div
