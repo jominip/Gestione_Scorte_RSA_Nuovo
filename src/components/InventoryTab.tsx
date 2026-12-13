@@ -1147,6 +1147,7 @@ export default function InventoryTab({
             </button>
           )}
                     {category === 'farmaco' && (
+          <>
           <button
             onClick={() => setShowAntibioticOnly((v) => !v)}
             className={`btn-secondary whitespace-nowrap ${
@@ -1157,6 +1158,17 @@ export default function InventoryTab({
             <Pill className="h-4 w-4" />
             <span className="hidden sm:inline">Solo Antibiotici</span>
           </button>
+          <button
+            onClick={() => setShowTopiciOnly((v) => !v)}
+            className={`btn-secondary whitespace-nowrap ${
+              showTopiciOnly ? 'bg-emerald-50 border-emerald-300 text-emerald-700' : ''
+            }`}
+            aria-pressed={showTopiciOnly}
+          >
+            <Droplet className="h-4 w-4" />
+            <span className="hidden sm:inline">Solo Creme / Medicazioni</span>
+          </button>
+          </>
           )}
           <button
             onClick={() => setShowHidden((v) => !v)}
