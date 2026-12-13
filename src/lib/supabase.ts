@@ -135,9 +135,10 @@ export function needsOrder(m: any): boolean {
   return sum > 0 && totalQty(m) < sum;
 }
 
-// Sotto soglia (giallo): con target come Ordini, senza target 2 scatole o meno
+// Sotto soglia (giallo): 2 scatole o meno sempre, oppure sotto la somma dei target
 export function isBelowThreshold(m: any): boolean {
+  const qty = totalQty(m);
+  if (qty <= 2) return true;
   const sum = targetSum(m);
-  if (sum > 0) return totalQty(m) < sum;
-  return totalQty(m) <= 2;
+  return sum > 0 && qty < sum;
 }
