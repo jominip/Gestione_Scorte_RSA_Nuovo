@@ -205,9 +205,37 @@ export default function PrelieviTab() {
     );
   };
 
-  const segnaTuttiVisti = async () => {
+const segnaTuttiVisti = async () => {
     if (nuoviIds.length === 0) {
       setConfermaTuttiVisti(false);
+      return;
+    }
+    setSegnandoTutti(true);
+    setErrore(null);
+    setOkMsg(null);
+
+    const { data, error } = await supabase.rpc('segna_prelievi_visti', {
+      p_ids: nuoviIds,
+      p_visto: true,
+    });
+
+    setSegnandoTutti(false);
+    if (error) {
+      setErrore('Errore nel segnare tutti come visti: ' + error.message);
+      return;
+    }
+    if (!Array.isArray(data) || data.length === 0) {
+      setErrore('Aggiornamento non riuscito (nessuna riga aggiornata).');
+      return;
+    }
+
+    const aggiornati = new Set(
+      data.map((row: { updated_id: number }) => Number(row.updated_id))
+    );
+    setRighe((prev) =>
+      prev.map((item) => (aggiornati.has(item.id) ? { ...item, visto: true } : item))
+    );
+    setConfermaTuttiVisti(false);
     setOkMsg(`Segnati come visti ${aggiornati.size} prelievi.`);
   };
 
@@ -252,34 +280,6 @@ export default function PrelieviTab() {
     setSegnalazioni((prev) =>
       prev.map((item) => (item.id === s.id ? { ...item, vista: nuovoStato } : item))
     );
-  };
-    setSegnandoTutti(true);
-    setErrore(null);
-    setOkMsg(null);
-
-    const { data, error } = await supabase.rpc('segna_prelievi_visti', {
-      p_ids: nuoviIds,
-      p_visto: true,
-    });
-
-    setSegnandoTutti(false);
-    if (error) {
-      setErrore('Errore nel segnare tutti come visti: ' + error.message);
-      return;
-    }
-    if (!Array.isArray(data) || data.length === 0) {
-      setErrore('Aggiornamento non riuscito (nessuna riga aggiornata).');
-      return;
-    }
-
-    const aggiornati = new Set(
-      data.map((row: { updated_id: number }) => Number(row.updated_id))
-    );
-    setRighe((prev) =>
-      prev.map((item) => (aggiornati.has(item.id) ? { ...item, visto: true } : item))
-    );
-    setConfermaTuttiVisti(false);
-    setOkMsg(`Segnati come visti ${aggiornati.size} prelievi.`);
   };
 
   return (
