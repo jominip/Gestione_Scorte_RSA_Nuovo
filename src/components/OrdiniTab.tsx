@@ -884,6 +884,32 @@ const getItemsToMark = (kind: 'acc' | 'non') =>
         </div>
       </div>
 
+      {confirmOrderKind && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-300 bg-sky-50 p-4">
+          <p className="text-sm font-semibold text-sky-900">
+            Segnare {getItemsToMark(confirmOrderKind).length} farmaci come IN ORDINE ({confirmOrderKind === 'acc' ? 'acc' : 'non acc'})?
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setConfirmOrderKind(null)}
+              disabled={markingOrder}
+              className="btn-secondary text-xs !py-2"
+            >
+              Annulla
+            </button>
+            <button
+              type="button"
+              onClick={confirmMarkOrdered}
+              disabled={markingOrder}
+              className="btn-primary text-xs !py-2"
+            >
+              {markingOrder ? 'Salvataggio...' : 'Sì, segna in ordine'}
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 space-y-1">
         <p className="font-semibold flex items-center gap-1.5">
           <span>🔍</span> La barra di ricerca trova sempre qualsiasi articolo presente a sistema.
