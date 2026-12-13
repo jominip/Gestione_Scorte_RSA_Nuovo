@@ -208,8 +208,51 @@ export default function PrelieviTab() {
   const segnaTuttiVisti = async () => {
     if (nuoviIds.length === 0) {
       setConfermaTuttiVisti(false);
+    setOkMsg(`Segnati come visti ${aggiornati.size} prelievi.`);
+  };
+
+  const segAperte = useMemo(
+    () => segnalazioni.filter((s) => !s.vista),
+    [segnalazioni]
+  );
+  const segChiuse = useMemo(
+    () => segnalazioni.filter((s) => s.vista),
+    [segnalazioni]
+  );
+
+  const toggleSegnalazioneVista = async (s: Segnalazione) => {
+    const nuovoStato = !s.vista;
+    setErrore(null);
+    setAggiornandoSegn((prev) => {
+      const next = new Set(prev);
+      next.add(s.id);
+      return next;
+    });
+
+    const { data, error } = await supabase.rpc('segna_segnalazione_vista', {
+      p_id: s.id,
+      p_vista: nuovoStato,
+    });
+
+    setAggiornandoSegn((prev) => {
+      const next = new Set(prev);
+      next.delete(s.id);
+      return next;
+    });
+
+    if (error) {
+      setErrore('Errore aggiornamento segnalazione: ' + error.message);
       return;
     }
+    if (!Array.isArray(data) || data.length === 0) {
+      setErrore('Aggiornamento segnalazione non riuscito (nessuna riga aggiornata).');
+      return;
+    }
+
+    setSegnalazioni((prev) =>
+      prev.map((item) => (item.id === s.id ? { ...item, vista: nuovoStato } : item))
+    );
+  };
     setSegnandoTutti(true);
     setErrore(null);
     setOkMsg(null);
