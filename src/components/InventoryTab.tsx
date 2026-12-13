@@ -728,6 +728,7 @@ export default function InventoryTab({
 
       if (showLowOnly && !isLow) return false;
       if (showAntibioticOnly && !isAntibiotic(m)) return false;
+      if (showTopiciOnly && !isTopico(m)) return false;
 
       if (floorFilter === 'mc' && (m.qty_mc || 0) <= 0) return false;
       if (floorFilter === 'pt' && (m.qty_pt || 0) <= 0) return false;
