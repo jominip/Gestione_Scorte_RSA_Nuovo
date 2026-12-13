@@ -76,12 +76,13 @@ const [saveError, setSaveError] = useState<string | null>(null);
     });
   }, [medications, orderState]);
 
-  const filteredItems = useMemo(() => {
+const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
-    
+
     return processedItems.filter((item) => {
       if (item.hidden) return false;
       if (showAntibioticOnly && !isAntibiotic(item)) return false;
+      if (!soloPresidi && orderFilter === 'non' && categoriaSpeciale(item) !== null) return false;
 
       if (q) {
         return (
@@ -91,18 +92,29 @@ const [saveError, setSaveError] = useState<string | null>(null);
         );
       }
 
-      if (showOnlyToOrder && !item.needsOrder) return false;
+      if (showOnlyToOrder) {
+        if (!soloPresidi && orderFilter === 'acc') return item.orderAcc > 0;
+        if (!soloPresidi && orderFilter === 'non') return item.orderNonAcc > 0;
+        if (!item.needsOrder) return false;
+      }
 
       return true;
     });
-  }, [processedItems, search, showOnlyToOrder, showAntibioticOnly]);
+  }, [processedItems, search, showOnlyToOrder, showAntibioticOnly, soloPresidi, orderFilter]);
 
     const farmaciList = useMemo(() => (soloPresidi ? [] : filteredItems.filter((i) => i.category === 'farmaco' && categoriaSpeciale(i) === null)), [filteredItems, soloPresidi]);
   const presidiList = useMemo(() => filteredItems.filter((i) => i.category === 'presidio'), [filteredItems]);
   const altreList = useMemo(() => (soloPresidi ? [] : filteredItems.filter((i) => categoriaSpeciale(i) !== null)), [filteredItems, soloPresidi]);
   const totalToOrderCount = useMemo(() => {
-    return processedItems.filter((i) => !i.hidden && i.needsOrder).length;
-  }, [processedItems]);
+    return processedItems.filter((i) => {
+      if (i.hidden) return false;
+      if (soloPresidi) return i.category === 'presidio' && i.needsOrder;
+      if (i.category !== 'farmaco') return false;
+      if (orderFilter === 'acc') return i.orderAcc > 0;
+      if (orderFilter === 'non') return categoriaSpeciale(i) === null && i.orderNonAcc > 0;
+      return i.needsOrder;
+    }).length;
+  }, [processedItems, soloPresidi, orderFilter]);
 
   // Stati selezione separati per Farmaci
   const allFarmaciAccSelected = farmaciList.length > 0 && farmaciList.every((i) => i.selectedAcc);
