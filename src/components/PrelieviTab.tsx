@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, RefreshCw, Search } from 'lucide-react';
+import { AlertTriangle, Check, RefreshCw, Search } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 
 type Prelievo = {
@@ -10,6 +10,17 @@ type Prelievo = {
   piano: string;
   scatole: number;
   visto?: boolean;
+};
+
+type Segnalazione = {
+  id: number;
+  created_at: string;
+  collega: string;
+  farmaco: string | null;
+  piano: string | null;
+  scatole: string | null;
+  errore: string;
+  vista: boolean;
 };
 
 const PIANI = ['PT', '1', '2', '3', 'MC', 'PL'];
