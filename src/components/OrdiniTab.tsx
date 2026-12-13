@@ -16,6 +16,8 @@ export default function OrdiniTab({ medications, onMedicationUpdated, soloPresid
     const [showOnlyToOrder, setShowOnlyToOrder] = useState(!soloPresidi);
   const [showAntibioticOnly, setShowAntibioticOnly] = useState(false);
 const [saveError, setSaveError] = useState<string | null>(null);
+  const [confirmOrderKind, setConfirmOrderKind] = useState<'acc' | 'non' | null>(null);
+  const [markingOrder, setMarkingOrder] = useState(false);
   // Stato locale blindato per preservare i numeri digitati senza reset improvvisi
   const [orderState, setOrderState] = useState<{
     [id: string]: {
@@ -33,14 +35,20 @@ const [saveError, setSaveError] = useState<string | null>(null);
     return medications.map((med) => {
       const g = totalQty(med);
       const state = orderState[med.id] || {};
+      const raw = med as any;
+      const isOrdered = Boolean(raw.is_ordered);
+      const inOrderAcc = isOrdered ? (Number(raw.ordered_acc) || 0) : 0;
+      const inOrderNonAcc = isOrdered ? (Number(raw.ordered_non_acc) || 0) : 0;
 
       const targAcc = state.targAcc !== undefined ? state.targAcc : (med.targ_acc ?? 0);
       const targNonAcc = state.targNonAcc !== undefined ? state.targNonAcc : (med.targ_non_acc ?? 0);
       const packSize = state.packSize !== undefined ? state.packSize : (med.pack_size ?? 1);
 
-      const suggestedAcc = med.category === 'presidio' ? (med.order_qty ?? 0) : Math.max(0, targAcc - g);
+      const baseAcc = med.category === 'presidio' ? (med.order_qty ?? 0) : Math.max(0, targAcc - g);
+      const suggestedAcc = med.category === 'presidio' ? baseAcc : Math.max(0, baseAcc - inOrderAcc);
       const giacenzaResidua = Math.max(0, g - targAcc);
-      const suggestedNonAcc = Math.max(0, targNonAcc - giacenzaResidua);
+      const baseNonAcc = Math.max(0, targNonAcc - giacenzaResidua);
+      const suggestedNonAcc = med.category === 'presidio' ? baseNonAcc : Math.max(0, baseNonAcc - inOrderNonAcc);
 
       const orderAcc = state.orderAcc !== undefined ? state.orderAcc : suggestedAcc;
       const orderNonAcc = state.orderNonAcc !== undefined ? state.orderNonAcc : suggestedNonAcc;
@@ -51,6 +59,9 @@ const [saveError, setSaveError] = useState<string | null>(null);
       return {
         ...med,
         giacenza: g,
+        isOrdered,
+        inOrderAcc,
+        inOrderNonAcc,
         targAcc,
         targNonAcc,
         pack_size: packSize,
