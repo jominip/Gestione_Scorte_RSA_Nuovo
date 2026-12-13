@@ -236,6 +236,56 @@ export default function PrelieviTab() {
         />
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setSoloNuovi((v) => !v)}
+          className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+            soloNuovi
+              ? 'border-amber-400 bg-amber-100 text-amber-900'
+              : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+          }`}
+        >
+          Solo da controllare ({nuoviIds.length})
+        </button>
+
+        {nuoviIds.length > 0 && !confermaTuttiVisti && (
+          <button
+            type="button"
+            onClick={() => setConfermaTuttiVisti(true)}
+            className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+          >
+            Segna tutti come visti
+          </button>
+        )}
+      </div>
+
+      {confermaTuttiVisti && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <span>
+            Segnare tutti i <b>{nuoviIds.length}</b> prelievi nuovi come già controllati?
+          </span>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setConfermaTuttiVisti(false)}
+              disabled={segnandoTutti}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700"
+            >
+              Annulla
+            </button>
+            <button
+              type="button"
+              onClick={segnaTuttiVisti}
+              disabled={segnandoTutti}
+              className="rounded-lg bg-emerald-600 px-3 py-1 text-xs font-bold text-white disabled:opacity-50"
+            >
+              {segnandoTutti ? 'Salvo...' : 'Sì, conferma tutti'}
+            </button>
+          </div>
+        </div>
+      )}
+
       {okMsg && (
         <div className="rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-800">
           {okMsg}
