@@ -917,6 +917,18 @@ const getItemsToMark = (kind: 'acc' | 'non') =>
             Solo Antibiotici
           </button>
           {!soloPresidi && (
+            <button
+              type="button"
+              onClick={() => setShowUrgentOnly((v) => !v)}
+              className={`btn-secondary text-xs !py-2 whitespace-nowrap ${showUrgentOnly ? 'bg-amber-100 border-amber-400 text-amber-900 font-bold' : ''}`}
+              aria-pressed={showUrgentOnly}
+              title="Mostra solo farmaci con 0-2 scatole o aggiunti a mano per urgenza"
+            >
+              <AlertTriangle className="h-3.5 w-3.5" />
+              Solo Urgenze
+            </button>
+          )}
+          {!soloPresidi && (
             <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5">
               {([
                 { key: 'all', label: 'Tutti' },
