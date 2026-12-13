@@ -667,10 +667,6 @@ const getItemsToMark = (kind: 'acc' | 'non') =>
                       <input
                         type="checkbox"
                         checked={allAltreSelected}
-                    <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold">
-                      <input
-                        type="checkbox"
-                        checked={allAltreSelected}
                         onChange={() => handleToggleSelectGroup(altreList, 'selectedAcc', allAltreSelected)}
                         className="rounded border-teal-300 text-teal-600 focus:ring-teal-200 cursor-pointer"
                       />
