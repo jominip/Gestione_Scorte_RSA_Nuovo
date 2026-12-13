@@ -432,7 +432,19 @@ const getItemsToMark = (kind: 'acc' | 'non') =>
   };
 
   const handleExport = () => {
-            exportOrderExcel(processedItems.filter((i) => !i.hidden && i.category === (soloPresidi ? 'presidio' : 'farmaco')));
+    const base = processedItems.filter((i) => !i.hidden && i.category === (soloPresidi ? 'presidio' : 'farmaco'));
+    if (soloPresidi || orderFilter === 'all') {
+      exportOrderExcel(base);
+      return;
+    }
+    const filteredForExcel = base
+      .filter((i) => !(orderFilter === 'non' && categoriaSpeciale(i) !== null))
+      .map((i) => ({
+        ...i,
+        selectedAcc: orderFilter === 'acc' ? i.selectedAcc : false,
+        selectedNonAcc: orderFilter === 'non' ? i.selectedNonAcc : false,
+      }));
+    exportOrderExcel(filteredForExcel);
   };
 
   // Tabella Farmaci con Pezzi/Scatola modificabile
