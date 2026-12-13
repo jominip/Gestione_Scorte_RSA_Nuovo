@@ -1144,29 +1144,17 @@ export default function InventoryTab({
               <span className="hidden sm:inline">Sotto Soglia</span>
             </button>
           )}
-                    {category === 'farmaco' && (
-          <>
+{category === 'farmaco' && (
           <button
-            onClick={() => setShowAntibioticOnly((v) => !v)}
+            onClick={() => setShowAltreOnly((v) => !v)}
             className={`btn-secondary whitespace-nowrap ${
-              showAntibioticOnly ? 'bg-sky-50 border-sky-300 text-sky-700' : ''
+              showAltreOnly ? 'bg-sky-50 border-sky-300 text-sky-700' : ''
             }`}
-            aria-pressed={showAntibioticOnly}
+            aria-pressed={showAltreOnly}
           >
             <Pill className="h-4 w-4" />
-            <span className="hidden sm:inline">Solo Antibiotici</span>
+            <span className="hidden sm:inline">Antib. / Creme / Med.</span>
           </button>
-          <button
-            onClick={() => setShowTopiciOnly((v) => !v)}
-            className={`btn-secondary whitespace-nowrap ${
-              showTopiciOnly ? 'bg-emerald-50 border-emerald-300 text-emerald-700' : ''
-            }`}
-            aria-pressed={showTopiciOnly}
-          >
-            <Droplet className="h-4 w-4" />
-            <span className="hidden sm:inline">Solo Creme / Medicazioni</span>
-          </button>
-          </>
           )}
           <button
             onClick={() => setShowHidden((v) => !v)}
