@@ -336,34 +336,32 @@ const allAltreSelected = altreList.length > 0 && altreList.every((i) => i.select
     });
   };
 
-    const handleMarkOrdered = async (kind: 'acc' | 'non') => {
-        const toMark = (kind === 'acc' ? [...farmaciList, ...altreList] : farmaciList).filter(
-      (i) =>
-        !String(i.id).startsWith('prontuario-') &&
-        (kind === 'acc'
-          ? i.selectedAcc && i.orderAcc > 0
-          : i.selectedNonAcc && i.orderNonAcc > 0)
-    );
-    if (toMark.length === 0) return;
-    if (!window.confirm(`Segnare ${toMark.length} farmaci come IN ORDINE (${kind === 'acc' ? 'acc' : 'non acc'})?`)) return;
-    setSaveError(null);
-    try {
-      for (const item of toMark) {
-        const { error } = await supabase
-          .from('medications')
-          .update({
-            is_ordered: true,
-            ...(kind === 'acc' ? { ordered_acc: item.orderAcc } : { ordered_non_acc: item.orderNonAcc }),
-          })
-          .eq('id', String(item.id));
-        if (error) throw error;
-      }
-      if (onMedicationUpdated) onMedicationUpdated();
-    } catch (err: any) {
-      console.error('Errore segna in ordine:', err);
-      setSaveError(`Non riuscito. ${err?.message || 'Riprova.'}`);
-    }
-  };
+{items.map((item) => (
+                  <tr key={item.id} className="border-b border-slate-100 hover:bg-slate-50/80 transition-colors">
+                    <td className="px-3 py-1.5 font-semibold text-slate-800">
+                      <div>{item.active_ingredient}</div>
+                      {item.isOrdered && (
+                        <div className="mt-0.5 inline-flex items-center gap-1 rounded bg-sky-100 border border-sky-300 px-1.5 py-0.5 text-[10px] font-bold text-sky-800">
+                          <ShoppingCart className="h-2.5 w-2.5" />
+                          <span>
+                            In arrivo:
+                            {item.inOrderAcc > 0 ? ` acc ${item.inOrderAcc}` : ''}
+                            {item.inOrderAcc > 0 && item.inOrderNonAcc > 0 ? ' ·' : ''}
+                            {item.inOrderNonAcc > 0 ? ` non ${item.inOrderNonAcc}` : ''}
+                            {item.inOrderAcc === 0 && item.inOrderNonAcc === 0 ? ' sì' : ''}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleClearOrdered(item)}
+                            title="Togli stato In Ordine"
+                            className="ml-0.5 rounded hover:bg-sky-200 p-0.5 text-sky-900"
+                          >
+                            <X className="h-2.5 w-2.5" />
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-2 py-1.5 text-slate-600">{item.dosage || '—'}</td>
 
   const handleExport = () => {
             exportOrderExcel(processedItems.filter((i) => !i.hidden && i.category === (soloPresidi ? 'presidio' : 'farmaco')));
