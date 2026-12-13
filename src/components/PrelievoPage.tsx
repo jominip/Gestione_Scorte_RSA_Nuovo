@@ -75,6 +75,14 @@ export default function PrelievoPage() {
   const [messaggio, setMessaggio] = useState<Messaggio | null>(null);
   const [apertaKey, setApertaKey] = useState<number | null>(null);
 
+  const [segnAperta, setSegnAperta] = useState(false);
+  const [segnFarmaco, setSegnFarmaco] = useState('');
+  const [segnPiano, setSegnPiano] = useState('');
+  const [segnScatole, setSegnScatole] = useState('');
+  const [segnErrore, setSegnErrore] = useState('');
+  const [segnSending, setSegnSending] = useState(false);
+  const [segnMsgErr, setSegnMsgErr] = useState<string | null>(null);
+
   const carica = useCallback(async () => {
     const { data, error } = await supabase
       .from('medications')
