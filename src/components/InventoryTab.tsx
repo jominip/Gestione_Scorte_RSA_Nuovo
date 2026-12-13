@@ -751,7 +751,7 @@ export default function InventoryTab({
     }
 
     return result;
-  }, [fullList, search, showHidden, showLowOnly, showAntibioticOnly, showTopiciOnly, floorFilter, totSortOrder]);
+ }, [fullList, search, showHidden, showLowOnly, showAltreOnly, floorFilter, totSortOrder]);
 
   const handleToggleTotSort = () => {
     setTotSortOrder((prev) => {
