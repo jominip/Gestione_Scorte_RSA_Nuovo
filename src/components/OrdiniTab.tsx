@@ -18,6 +18,7 @@ export default function OrdiniTab({ medications, onMedicationUpdated, soloPresid
 const [saveError, setSaveError] = useState<string | null>(null);
   const [confirmOrderKind, setConfirmOrderKind] = useState<'acc' | 'non' | null>(null);
   const [markingOrder, setMarkingOrder] = useState(false);
+  const [orderFilter, setOrderFilter] = useState<'all' | 'acc' | 'non'>('all');
   // Stato locale blindato per preservare i numeri digitati senza reset improvvisi
   const [orderState, setOrderState] = useState<{
     [id: string]: {
