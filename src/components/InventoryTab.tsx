@@ -585,12 +585,13 @@ export default function InventoryTab({
   }, [category]);
 
   const handleElimina = async (med: any) => {
+    setDeleteError('');
     const key = (med.prontuario_key || med.active_ingredient).trim().toLowerCase();
     const daProntuario = category === 'presidio' && PRONTUARIO_NOMI.has(key);
     if (daProntuario) {
       const { error } = await supabase.from('prontuario_eliminati').upsert({ chiave: key });
       if (error) {
-        alert('Errore: ' + error.message);
+        setDeleteError('Errore: ' + error.message);
         return;
       }
       setEliminati((prev) => new Set(prev).add(key));
