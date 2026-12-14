@@ -47,7 +47,6 @@ export default function PrelieviTab() {
 
   const [selezionati, setSelezionati] = useState<Set<number>>(new Set());
   const [confermaAperta, setConfermaAperta] = useState(false);
-  const [pin, setPin] = useState('');
   const [eliminando, setEliminando] = useState(false);
 
   const [soloNuovi, setSoloNuovi] = useState(false);
