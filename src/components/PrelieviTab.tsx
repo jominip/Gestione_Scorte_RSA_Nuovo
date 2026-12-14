@@ -590,20 +590,9 @@ const segnaTuttiVisti = async () => {
                 <b>Le scatole NON tornano nell'inventario</b>: si cancella solo la riga
                 dell'elenco.
               </p>
-              <input
-                type="password"
-                value={pin}
-                onChange={(e) => setPin(e.target.value)}
-                placeholder="Scrivi il PIN"
-                autoComplete="off"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-500"
-              />
-              <div className="flex gap-3">
+<div className="flex gap-3">
                 <button
-                  onClick={() => {
-                    setConfermaAperta(false);
-                    setPin('');
-                  }}
+                  onClick={() => setConfermaAperta(false)}
                   disabled={eliminando}
                   className="flex-1 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700"
                 >
@@ -611,7 +600,7 @@ const segnaTuttiVisti = async () => {
                 </button>
                 <button
                   onClick={elimina}
-                  disabled={eliminando || !pin.trim()}
+                  disabled={eliminando}
                   className="flex-1 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-40"
                 >
                   {eliminando ? 'Elimino...' : 'Conferma eliminazione'}
