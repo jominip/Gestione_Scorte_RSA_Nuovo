@@ -1657,6 +1657,7 @@ const handleMoveToNonInUso = async () => {
                                           const primoConScorte = FLOORS.find((f) => (med[f.key] || 0) > 0);
                                           setMoveFrom(primoConScorte ? primoConScorte.key : 'qty_pt');
                                           setMoveQty('1');
+                                          setMoveScad('');
                                           setMoveNonInUso(med);
                                         })
                                       }
