@@ -982,7 +982,7 @@ export default function InventoryTab({
       setSaving(false);
     }
   };
-   const handleMoveToNonInUso = async () => {
+const handleMoveToNonInUso = async () => {
     if (!moveNonInUso) return;
     const live = medications.find((m) => m.id === moveNonInUso.id) || moveNonInUso;
     const n = parseInt(moveQty, 10);
@@ -991,6 +991,14 @@ export default function InventoryTab({
 
     if (isNaN(n) || n < 1) { setMoveError('Scrivi una quantità di almeno 1.'); return; }
     if (n > disponibili) { setMoveError(`Su ${fromLabel} ci sono solo ${disponibili} scatole.`); return; }
+
+    const mScad = moveScad.trim().match(/^(\d{2})\/(\d{2})$/);
+    const meseScad = mScad ? parseInt(mScad[1], 10) : 0;
+    if (!mScad || meseScad < 1 || meseScad > 12) {
+      setMoveError('Scrivi la scadenza come MM/AA, per esempio 03/27.');
+      return;
+    }
+    const scadChiave = '20' + mScad[2] + '-' + mScad[1];
 
     try {
       setSaving(true);
@@ -1011,30 +1019,48 @@ export default function InventoryTab({
       );
 
       if (uguale) {
-        const { error } = await supabase
+        const listaScad = Array.isArray(uguale.scadenze)
+          ? uguale.scadenze.map((s: any) => ({ ...s }))
+          : [];
+        const giaScad = listaScad.find((s: any) => s.data === scadChiave);
+        if (giaScad) giaScad.qta = (giaScad.qta || 0) + n;
+        else listaScad.push({ data: scadChiave, qta: n });
+        listaScad.sort((a: any, b: any) => String(a.data).localeCompare(String(b.data)));
+
+        const { data: updData, error } = await supabase
           .from('farmaci_non_in_uso')
-          .update({ quantita: (uguale.quantita || 0) + n, updated_at: nowIso })
-          .eq('id', uguale.id);
-        if (error) {
-          setMoveError('Trasferimento NON riuscito: ' + error.message);
+          .update({
+            quantita: (uguale.quantita || 0) + n,
+            scadenze: listaScad,
+            updated_at: nowIso,
+          })
+          .eq('id', uguale.id)
+          .select();
+        if (error || !updData || updData.length === 0) {
+          setMoveError('Trasferimento NON riuscito: ' + (error?.message || 'nessuna riga aggiornata.'));
           return;
         }
       } else {
-        const { error } = await supabase.from('farmaci_non_in_uso').insert({
-          principio_attivo: live.active_ingredient,
-          dosaggio: dos,
-          tipo: live.item_type || null,
-          nome_commerciale: nome,
-          quantita: n,
-        });
-        if (error) {
-          setMoveError('Trasferimento NON riuscito: ' + error.message);
+        const { data: insData, error } = await supabase
+          .from('farmaci_non_in_uso')
+          .insert({
+            principio_attivo: live.active_ingredient,
+            dosaggio: dos,
+            tipo: live.item_type || null,
+            nome_commerciale: nome,
+            quantita: n,
+            scadenze: [{ data: scadChiave, qta: n }],
+          })
+          .select();
+        if (error || !insData || insData.length === 0) {
+          setMoveError('Trasferimento NON riuscito: ' + (error?.message || 'salvataggio bloccato.'));
           return;
         }
       }
 
       await onUpdate(live.id, { [moveFrom]: disponibili - n, updated_at: nowIso });
       setMoveNonInUso(null);
+      setMoveScad('');
       setMoveError('');
     } catch (err) {
       console.error('Errore spostamento non in uso:', err);
