@@ -425,6 +425,7 @@ export default function InventoryTab({
   const [addQtyStr, setAddQtyStr] = useState('0');
   const [saving, setSaving] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState('');
   const [search, setSearch] = useState('');
   const [showHidden, setShowHidden] = useState(false);
   const [showLowOnly, setShowLowOnly] = useState(false);
