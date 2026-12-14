@@ -1943,6 +1943,23 @@ const handleMoveToNonInUso = async () => {
                   className="input text-xs"
                 />
               </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Scadenza (MM/AA) *</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={5}
+                  placeholder="Es. 03/27"
+                  value={moveScad}
+                  onChange={(e) => {
+                    const cifre = e.target.value.replace(/\D/g, '').slice(0, 4);
+                    const formatted = cifre.length > 2 ? cifre.slice(0, 2) + '/' + cifre.slice(2) : cifre;
+                    setMoveScad(formatted);
+                    setMoveError('');
+                  }}
+                  className="input text-xs"
+                />
+              </div>
               {moveError && <p className="text-xs font-semibold text-red-600">{moveError}</p>}
               <div className="flex justify-end gap-2 pt-2">
                 <button onClick={() => setMoveNonInUso(null)} className="btn-secondary text-xs">
