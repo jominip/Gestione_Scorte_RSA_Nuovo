@@ -252,12 +252,28 @@ export default function NonInUsoTab({ medications, onAdd, onUpdate, onBack }: Pr
         });
       }
 
-      const { error } = await supabase
+      const nuovaQta = Math.max(0, r.quantita - n);
+      let daTogliere = n;
+      const nuoveScadenze =
+        nuovaQta === 0
+          ? []
+          : [...(r.scadenze || [])]
+              .sort((a, b) => a.data.localeCompare(b.data))
+              .map((s) => {
+                if (daTogliere <= 0) return { ...s };
+                const prese = Math.min(s.qta, daTogliere);
+                daTogliere -= prese;
+                return { ...s, qta: s.qta - prese };
+              })
+              .filter((s) => s.qta > 0);
+
+      const { data: updNonInUso, error } = await supabase
         .from('farmaci_non_in_uso')
-        .update({ quantita: r.quantita - n, updated_at: adesso })
-        .eq('id', r.id);
-      if (error) {
-        setTrErr('Le scatole sono nell\'Armadio (' + pianoLabel + ') ma NON sono state tolte da qui: ' + error.message);
+        .update({ quantita: nuovaQta, scadenze: nuoveScadenze, updated_at: adesso })
+        .eq('id', r.id)
+        .select();
+      if (error || !updNonInUso || updNonInUso.length === 0) {
+        setTrErr('Le scatole sono nell\'Armadio (' + pianoLabel + ') ma NON sono state tolte da qui: ' + (error?.message || 'nessuna riga aggiornata.'));
         return;
       }
 
