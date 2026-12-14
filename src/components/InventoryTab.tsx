@@ -1294,6 +1294,22 @@ export default function InventoryTab({
           {sectionError && <span className="text-red-600 font-semibold">{sectionError}</span>}
         </div>
       )}
+      {deleteError && (
+        <div className="no-print flex items-center justify-between gap-2 rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700 font-semibold">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>{deleteError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDeleteError('')}
+            className="p-0.5 rounded hover:bg-red-100 text-red-700"
+            title="Chiudi avviso"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
       <div className="printable-inventory-section space-y-3">
         <div className="no-print flex items-center justify-between">
           <h2 className="text-lg font-bold text-slate-900">
