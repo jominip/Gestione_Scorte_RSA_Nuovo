@@ -440,6 +440,7 @@ export default function InventoryTab({
     const [moveError, setMoveError] = useState('');
   const [moveFrom, setMoveFrom] = useState('qty_pt');
   const [moveQty, setMoveQty] = useState('1');
+  const [moveScad, setMoveScad] = useState('');
 
   const [totSortOrder, setTotSortOrder] = useState<'none' | 'asc' | 'desc'>('none');
 
