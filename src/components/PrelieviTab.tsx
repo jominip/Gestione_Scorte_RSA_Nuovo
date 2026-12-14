@@ -141,32 +141,30 @@ export default function PrelieviTab() {
     else setSelezionati(new Set(filtrate.map((r) => r.id)));
   };
 
-  const annullaSelezione = () => {
+const annullaSelezione = () => {
     setSelezionati(new Set());
     setConfermaAperta(false);
-    setPin('');
   };
 
   const elimina = async () => {
     if (idDaEliminare.length === 0) return;
-    if (!pin.trim()) {
-      setErrore('Scrivi il PIN.');
-      return;
-    }
     setEliminando(true);
     setErrore(null);
     setOkMsg(null);
     const { data, error } = await supabase.rpc('elimina_prelievi', {
       p_ids: idDaEliminare,
-      p_pin: pin.trim(),
     });
     setEliminando(false);
     if (error) {
       setErrore(error.message);
       return;
     }
+    if (typeof data !== 'number' || data === 0) {
+      setErrore('Eliminazione non riuscita (nessuna riga eliminata).');
+      return;
+    }
     annullaSelezione();
-    setOkMsg(`Eliminati ${data ?? idDaEliminare.length} prelievi dal registro.`);
+    setOkMsg(`Eliminati ${data} prelievi dal registro.`);
     await carica();
   };
 
