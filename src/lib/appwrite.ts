@@ -743,9 +743,29 @@ async function executeRpc(fnName: string, params: Record<string, any> = {}): Pro
           rowId: id,
           data: { vista },
         });
-        return { data: [{ id: row.$id }], error: null };
+        return {
+          data: [{ id: typeof row.id === 'number' ? row.id : Number(row.$id) }],
+          error: null,
+        };
       } catch (err: any) {
-        if (err?.code === 404) return { data: [], error: null };
+        if (err?.code === 404) {
+          const matches = await findRawRows('prelievi_segnalazioni', [
+            { col: 'id', val: Number(params.p_id) },
+          ]);
+          const updated: { id: number }[] = [];
+          for (const m of matches) {
+            const row = await tablesDB.updateRow({
+              databaseId: APPWRITE_DATABASE_ID,
+              tableId: 'prelievi_segnalazioni',
+              rowId: m.$id,
+              data: { vista },
+            });
+            updated.push({
+              id: typeof row.id === 'number' ? row.id : Number(row.$id),
+            });
+          }
+          return { data: updated, error: null };
+        }
         throw err;
       }
     }
