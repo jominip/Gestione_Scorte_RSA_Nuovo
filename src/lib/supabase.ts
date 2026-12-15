@@ -6,7 +6,8 @@ export const USE_APPWRITE = true;
 const supabaseUrl = 'https://honqewofpwxiegbbvpap.supabase.co';
 const supabaseAnonKey = 'sb_publishable_ef5DMQQQNAQLZiTLEumwaw_T23eBZLn';
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+const supabaseClient = createClient(supabaseUrl, supabaseAnonKey);
+export const supabase = (USE_APPWRITE ? appwriteSupabase : supabaseClient) as unknown as typeof supabaseClient;
 
 export type ItemType =
   | 'Compresse'
