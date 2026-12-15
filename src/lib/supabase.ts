@@ -1,4 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
+import { appwriteSupabase } from '@/lib/appwrite';
+
+export const USE_APPWRITE = true;
 
 const supabaseUrl = 'https://honqewofpwxiegbbvpap.supabase.co';
 const supabaseAnonKey = 'sb_publishable_ef5DMQQQNAQLZiTLEumwaw_T23eBZLn';
