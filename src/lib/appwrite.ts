@@ -171,13 +171,13 @@ async function listRowsMatching(
   const queries: string[] = [];
 
   for (const f of filters) {
-    const col = f.col === 'id' && table !== 'prelievi_log' ? '$id' : f.col;
-    const val = f.col === 'id' && table !== 'prelievi_log' ? String(f.val) : f.val;
+    const col = f.col === 'id' && !hasIntId(table) ? '$id' : f.col;
+    const val = f.col === 'id' && !hasIntId(table) ? String(f.val) : f.val;
     queries.push(Query.equal(col, val));
   }
 
   if (orderBy) {
-    const col = orderBy.col === 'id' && table !== 'prelievi_log' ? '$id' : orderBy.col;
+    const col = orderBy.col === 'id' && !hasIntId(table) ? '$id' : orderBy.col;
     queries.push(orderBy.ascending ? Query.orderAsc(col) : Query.orderDesc(col));
   }
 
@@ -197,8 +197,8 @@ async function listRowsMatching(
 async function findRawRows(table: string, filters: Filter[]): Promise<any[]> {
   const queries: string[] = [];
   for (const f of filters) {
-    const col = f.col === 'id' && table !== 'prelievi_log' ? '$id' : f.col;
-    const val = f.col === 'id' && table !== 'prelievi_log' ? String(f.val) : f.val;
+    const col = f.col === 'id' && !hasIntId(table) ? '$id' : f.col;
+    const val = f.col === 'id' && !hasIntId(table) ? String(f.val) : f.val;
     queries.push(Query.equal(col, val));
   }
 
@@ -221,11 +221,11 @@ async function findRawRows(table: string, filters: Filter[]): Promise<any[]> {
   }
 }
 
-async function nextPrelievoId(): Promise<number> {
+async function nextSeqId(table: 'prelievi_log' | 'prelievi_segnalazioni'): Promise<number> {
   try {
     const res = await tablesDB.listRows({
       databaseId: APPWRITE_DATABASE_ID,
-      tableId: 'prelievi_log',
+      tableId: table,
       queries: [Query.orderDesc('id'), Query.limit(1)],
     });
     const top = res.rows?.[0];
@@ -233,7 +233,7 @@ async function nextPrelievoId(): Promise<number> {
   } catch {
     // fallback sotto
   }
-  const all = await listRawPaginated('prelievi_log', [], null);
+  const all = await listRawPaginated(table, [], null);
   let maxId = 0;
   for (const r of all) {
     const n = typeof r.id === 'number' ? r.id : Number(r.$id) || 0;
