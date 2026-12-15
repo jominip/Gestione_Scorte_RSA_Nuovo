@@ -32,7 +32,7 @@ function mapRow(table: string, row: any): any {
     if (!k.startsWith('$')) out[k] = v;
   }
 
-  if (table === 'prelievi_log') {
+  if (table === 'prelievi_log' || table === 'prelievi_segnalazioni') {
     out.id = typeof row.id === 'number' ? row.id : Number(row.$id);
   } else {
     out.id = row.$id;
@@ -61,11 +61,14 @@ function mapRow(table: string, row: any): any {
   return out;
 }
 
+const hasIntId = (table: string) =>
+  table === 'prelievi_log' || table === 'prelievi_segnalazioni';
+
 function prepareData(table: string, payload: Record<string, any>, isInsert: boolean): Record<string, any> {
   const data: Record<string, any> = {};
   for (const [k, v] of Object.entries(payload || {})) {
     if (SYSTEM_KEYS.has(k)) {
-      if (table === 'prelievi_log' && k === 'id') {
+      if (hasIntId(table) && k === 'id') {
         data.id = v;
       }
       continue;
