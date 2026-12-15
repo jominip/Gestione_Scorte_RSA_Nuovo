@@ -339,8 +339,8 @@ class AppwriteQueryBuilder implements PromiseLike<{ data: any; error: any }> {
         for (const item of items) {
           const data = prepareData(this.table, item, true);
           let rowId = ID.unique();
-          if (this.table === 'prelievi_log') {
-            const nextId = typeof data.id === 'number' ? data.id : await nextPrelievoId();
+          if (this.table === 'prelievi_log' || this.table === 'prelievi_segnalazioni') {
+            const nextId = typeof data.id === 'number' ? data.id : await nextSeqId(this.table);
             data.id = nextId;
             rowId = String(nextId);
           }
