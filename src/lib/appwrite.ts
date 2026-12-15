@@ -588,7 +588,7 @@ async function executeRpc(fnName: string, params: Record<string, any> = {}): Pro
         data: { [col]: currentQty - scatole, updated_at: nowIso },
       });
 
-      let nextId = await nextPrelievoId();
+ let nextId = await nextSeqId('prelievi_log');
       for (let attempt = 0; attempt < 3; attempt++) {
         try {
           await tablesDB.createRow({
@@ -633,22 +633,35 @@ async function executeRpc(fnName: string, params: Record<string, any> = {}): Pro
       const piano = String(params.p_piano ?? '').trim() || null;
       const scatole = String(params.p_scatole ?? '').trim() || null;
 
-      const created = await tablesDB.createRow({
-        databaseId: APPWRITE_DATABASE_ID,
-        tableId: 'prelievi_segnalazioni',
-        rowId: ID.unique(),
-        data: {
-          created_at: nowIso,
-          collega,
-          farmaco,
-          piano,
-          scatole,
-          errore,
-          vista: false,
-        },
-      });
+      let nextId = await nextSeqId('prelievi_segnalazioni');
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          await tablesDB.createRow({
+            databaseId: APPWRITE_DATABASE_ID,
+            tableId: 'prelievi_segnalazioni',
+            rowId: String(nextId),
+            data: {
+              id: nextId,
+              created_at: nowIso,
+              collega,
+              farmaco,
+              piano,
+              scatole,
+              errore,
+              vista: false,
+            },
+          });
+          break;
+        } catch (err: any) {
+          if (err?.code === 409 && attempt < 2) {
+            nextId += 1;
+            continue;
+          }
+          throw err;
+        }
+      }
 
-      return { data: created.$id, error: null };
+      return { data: nextId, error: null };
     }
 
     if (fnName === 'elimina_prelievi') {
