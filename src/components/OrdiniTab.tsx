@@ -1034,8 +1034,6 @@ const getItemsToMark = (kind: 'acc' | 'non') =>
         <p>✉️ L'ordine è pronto da inviare a: <strong>farmaci.leresidenze@leresidenze.it</strong></p>
       </div>
 
-      <SincronizzazioneTerapieCard />
-
                   {!soloPresidi && renderFarmaciTable(farmaciList)}
       {!soloPresidi && orderFilter !== 'non' && renderAltreTable(altreList)}
       {soloPresidi && renderPresidiTable(presidiList)}
