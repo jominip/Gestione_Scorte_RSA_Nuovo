@@ -6,9 +6,12 @@ import { appwriteSupabase } from './lib/appwrite';
  */
 export async function caricaStatoTerapie() {
   try {
-    const { data, error } = await appwriteSupabase
-      .from('6b0c13040021f5459856')
-      .select('*');
+    // Proviamo prima con il nome 'stato', e se vuoto con l'ID
+    let res = await appwriteSupabase.from('stato').select('*');
+    if (!res.data || res.data.length === 0) {
+      res = await appwriteSupabase.from('6b0c13040021f5459856').select('*');
+    }
+    const { data, error } = res;
 
     if (error) {
       console.error("Errore lettura stato terapie:", error);
