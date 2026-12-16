@@ -1,10 +1,10 @@
 import React, { useState, useMemo } from 'react';
-import { Search, Download, Eye, EyeOff, Pill, ShoppingCart, X, AlertTriangle } from 'lucide-react';
+import { Search, Download, Eye, EyeOff, Pill, ShoppingCart, X, AlertTriangle, ArrowRight } from 'lucide-react';
 import { totalQty, supabase, Medication } from '@/lib/supabase';
 import { exportOrderExcel } from '@/lib/excel';
 import { isAntibiotic } from '@/lib/antibiotics';
 import { categoriaSpeciale, ORDINE_CATEGORIE_SPECIALI } from '@/lib/topici';
-import SincronizzazioneTerapieCard from './SincronizzazioneTerapieCard';
+import FabbisognoTerapiePage from './FabbisognoTerapiePage';
 type Props = {
   medications: Medication[];
   onMedicationUpdated?: () => void;
