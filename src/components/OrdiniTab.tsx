@@ -892,7 +892,7 @@ const getItemsToMark = (kind: 'acc' | 'non') =>
               </button>
             )}
             <h2 className="text-xl font-bold text-slate-900">
-              {soloPresidi ? 'Ordini presidi' : 'Lista Ordine Quindicinale'}
+              {soloPresidi ? 'Ordini presidi' : 'Lista Ordine'}
             </h2>
           </div>
         </div>
