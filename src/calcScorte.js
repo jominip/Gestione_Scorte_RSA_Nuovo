@@ -17,22 +17,34 @@ export function calcolaFabbisognoDaTerapie(terapieList = []) {
 
     if (!principioAttivo) return;
 
-    // Calcolo stimato per 31 giorni in base alla somministrazione prescritta
-    // (es. dosaggio giornaliero * 31 giorni)
-    const dosaggioGiornaliero = Number(item.dosaggio_giornaliero || item.quantita || 1);
-    const quantitaNecessaria31Gionali = dosaggioGiornaliero * 31;
+ // Calcolo esatto a 31 giorni in base alla posologia clinica
+    const quantitaNecessaria31Gionali = item.quantita_31gg !== undefined
+      ? Number(item.quantita_31gg)
+      : Math.round(Number(item.dosaggio_giornaliero || 1) * 31);
+
+    const isAcc = item.regime === 'ACC';
 
     if (!fabbisognoMappa[principioAttivo]) {
       fabbisognoMappa[principioAttivo] = {
         principioAttivo,
         fabbisognoTotale: 0,
+        fabbisognoACC: 0,
+        fabbisognoNonACC: 0,
+        unita: item.unita || 'pz',
         dettaglioOspiti: []
       };
     }
 
     fabbisognoMappa[principioAttivo].fabbisognoTotale += quantitaNecessaria31Gionali;
+    if (isAcc) {
+      fabbisognoMappa[principioAttivo].fabbisognoACC += quantitaNecessaria31Gionali;
+    } else {
+      fabbisognoMappa[principioAttivo].fabbisognoNonACC += quantitaNecessaria31Gionali;
+    }
+
     fabbisognoMappa[principioAttivo].dettaglioOspiti.push({
-      ospiteId: item.ospite_id || item.paziente_id || 'N.D.',
+      ospiteId: item.ospite_id || 'N.D.',
+      regime: item.regime || 'NON_ACC',
       quantita31GG: quantitaNecessaria31Gionali
     });
   });
