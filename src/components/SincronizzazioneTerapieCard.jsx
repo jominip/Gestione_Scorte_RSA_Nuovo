@@ -240,16 +240,19 @@ console.log("Risultato grezzo da statoService:", res);
             <div className="overflow-x-auto border border-slate-200 rounded-lg max-h-64 overflow-y-auto">
               <table className="w-full text-xs border-collapse">
                 <thead>
+                  <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-left font-semibold text-slate-600 sticky top-0">
                     <th className="px-3 py-2">Principio Attivo / Farmaco</th>
-                    <th className="px-3 py-2 text-center">Fabbisogno Totale (31 GG)</th>
+                    <th className="px-3 py-2 text-center text-teal-800">Totale (31 GG)</th>
+                    <th className="px-3 py-2 text-center text-blue-700">Quota ACC</th>
+                    <th className="px-3 py-2 text-center text-amber-700">Quota NON ACC</th>
                     <th className="px-3 py-2 text-center">Ospiti Trattati</th>
                   </tr>
                 </thead>
                 <tbody>
                   {listaFarmaciCalcolati.length === 0 ? (
                     <tr>
-                      <td colSpan={3} className="px-3 py-4 text-center text-slate-400 italic">
+                      <td colSpan={5} className="px-3 py-4 text-center text-slate-400 italic">
                         Nessun farmaco trovato nelle terapie sincronizzate.
                       </td>
                     </tr>
@@ -260,7 +263,13 @@ console.log("Risultato grezzo da statoService:", res);
                           {item.principioAttivo}
                         </td>
                         <td className="px-3 py-2 text-center font-bold text-teal-700">
-                          {item.fabbisognoTotale} pz
+                          {item.fabbisognoTotale} {item.unita || 'pz'}
+                        </td>
+                        <td className="px-3 py-2 text-center font-semibold text-blue-700">
+                          {item.fabbisognoACC || 0}
+                        </td>
+                        <td className="px-3 py-2 text-center font-semibold text-amber-700">
+                          {item.fabbisognoNonACC || 0}
                         </td>
                         <td className="px-3 py-2 text-center text-slate-600">
                           {item.dettaglioOspiti?.length || 0} ospiti
