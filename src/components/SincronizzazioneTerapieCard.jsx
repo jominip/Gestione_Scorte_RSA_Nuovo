@@ -39,10 +39,30 @@ const handleSincronizza = async () => {
 
           if (!rawData || typeof rawData !== 'object') return;
 
-          // Cicliamo ogni ospite identificato dalla chiave "indice|NOME"
-          Object.entries(rawData).forEach(([key, val]) => {
-            if (!val || typeof val !== 'object' || !val.grid) return;
+          // Raccogliamo tutti gli ospiti con .grid (sia alla radice che dentro sotto-oggetti come schede/terapie)
+          const ospitiTrovati = [];
+          
+          const cercaOspiti = (obj) => {
+            if (!obj || typeof obj !== 'object') return;
+            Object.entries(obj).forEach(([k, v]) => {
+              if (v && typeof v === 'object' && v.grid) {
+                ospitiTrovati.push({ key: k, data: v });
+              } else if (v && typeof v === 'object' && !Array.isArray(v) && k !== 'grid') {
+                // Se è un contenitore (es. schede, pazienti), controlliamo dentro
+                Object.entries(v).forEach(([subK, subV]) => {
+                  if (subV && typeof subV === 'object' && subV.grid) {
+                    ospitiTrovati.push({ key: subK, data: subV });
+                  }
+                });
+              }
+            });
+          };
 
+          cercaOspiti(rawData);
+          console.log(`Ospiti trovati con scheda terapie: ${ospitiTrovati.length}`);
+
+          // Cicliamo ciascun ospite trovato
+          ospitiTrovati.forEach(({ key, data: val }) => {
             // Identificativo anonimo per la privacy (es. Ospite 0, Ospite 1...)
             const ospiteIndex = key.split('|')[0] || key;
             const anonOspiteId = `Ospite ${ospiteIndex}`;
