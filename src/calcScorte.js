@@ -31,6 +31,13 @@ export function calcolaFabbisognoDaTerapie(terapieList = []) {
         fabbisognoACC: 0,
         fabbisognoNonACC: 0,
         unita: item.unita || 'pz',
+        piani: {
+          PT: 0,
+          '1': 0,
+          '2': 0,
+          '3': 0,
+          PL: 0
+        },
         dettaglioOspiti: []
       };
     }
@@ -40,6 +47,13 @@ export function calcolaFabbisognoDaTerapie(terapieList = []) {
       fabbisognoMappa[principioAttivo].fabbisognoACC += quantitaNecessaria31Gionali;
     } else {
       fabbisognoMappa[principioAttivo].fabbisognoNonACC += quantitaNecessaria31Gionali;
+    }
+
+    const p = item.piano || 'PL';
+    if (fabbisognoMappa[principioAttivo].piani[p] !== undefined) {
+      fabbisognoMappa[principioAttivo].piani[p] += quantitaNecessaria31Gionali;
+    } else {
+      fabbisognoMappa[principioAttivo].piani[p] = quantitaNecessaria31Gionali;
     }
 
     fabbisognoMappa[principioAttivo].dettaglioOspiti.push({
