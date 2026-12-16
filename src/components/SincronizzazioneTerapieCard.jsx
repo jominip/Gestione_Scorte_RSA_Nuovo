@@ -15,7 +15,6 @@ export default function SincronizzazioneTerapieCard() {
     setErrorMsg(null);
     
     try {
-      // 1. Carica lo stato da Appwrite in sola lettura
       const res = await caricaStatoTerapie();
       
       if (!res.success) {
@@ -24,24 +23,34 @@ export default function SincronizzazioneTerapieCard() {
         return;
       }
 
-      // 2. Estrai la lista delle terapie dal JSON globale
       const datiStato = res.data;
       let terapieEstratte = [];
 
       if (Array.isArray(datiStato)) {
         datiStato.forEach(row => {
-          if (row.payload && typeof row.payload === 'string') {
+          // Leggiamo dalla colonna corretta 'dati'
+          let rawData = row.dati;
+          if (typeof rawData === 'string') {
             try {
-              const parsed = JSON.parse(row.payload);
-              if (parsed.terapie) terapieEstratte.push(...parsed.terapie);
+              rawData = JSON.parse(rawData);
             } catch (e) {}
-          } else if (row.terapie && Array.isArray(row.terapie)) {
-            terapieEstratte.push(...row.terapie);
+          }
+          if (rawData) {
+            if (Array.isArray(rawData.terapie)) {
+              terapieEstratte.push(...rawData.terapie);
+            }
+            if (Array.isArray(rawData.ospiti)) {
+              rawData.ospiti.forEach(ospite => {
+                if (Array.isArray(ospite.terapie)) terapieEstratte.push(...ospite.terapie);
+              });
+            }
+            if (Array.isArray(rawData)) {
+              terapieEstratte.push(...rawData);
+            }
           }
         });
       }
 
-      // 3. Calcola il fabbisogno a 31 giorni
       const fabbisognoCalcolato = calcolaFabbisognoDaTerapie(terapieEstratte);
       setRisultati(fabbisognoCalcolato);
 
@@ -78,7 +87,6 @@ export default function SincronizzazioneTerapieCard() {
         </button>
       </div>
 
-      {/* Banner Rosso per gli Errori */}
       {errorMsg && (
         <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
           <AlertCircle className="h-4 w-4 text-red-500 shrink-0" />
@@ -86,7 +94,6 @@ export default function SincronizzazioneTerapieCard() {
         </div>
       )}
 
-      {/* Sezione Risultati */}
       {risultati && (
         <div className="space-y-3 pt-2 border-t border-slate-100">
           <div className="flex items-center justify-between">
