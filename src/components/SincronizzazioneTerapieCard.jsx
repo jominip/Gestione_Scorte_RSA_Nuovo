@@ -37,44 +37,57 @@ export default function SincronizzazioneTerapieCard() {
             } catch (e) {}
           }
           if (rawData) {
-            // Analizziamo la struttura per mostrarti le sezioni
             const rootKeys = Object.keys(rawData);
             const listeKeys = rawData.liste ? Object.keys(rawData.liste) : [];
             setStrutturaInfo({ rootKeys, listeKeys });
 
-            // Funzione di scansione intelligente che cerca array di terapie o farmaci
-            const scansionaDatabase = (obj) => {
-              if (!obj || typeof obj !== 'object') return;
+            // PUNTIAMO DRITTI ALLA LISTA 'terapie' e 'fasas_16a_prescr'
+            const listeTerapie = rawData.liste?.terapie;
+            const listePrescrizioni = rawData.liste?.fasas_16a_prescr;
+
+            const raccogliElementi = (targetArr) => {
+              if (!Array.isArray(targetArr)) return;
+              // Appiattiamo eventuali array annidati (matrici di blocchi/ospiti)
+              const piatti = [].concat(...targetArr).flat(Infinity);
               
-              if (Array.isArray(obj)) {
-                obj.forEach(el => scansionaDatabase(el));
-              } else {
-                // Esploriamo tutte le chiavi dell'oggetto
-                Object.entries(obj).forEach(([key, val]) => {
-                  // Se troviamo una chiave che sembra contenere terapie o farmaci
-                  if (['terapie', 'farmaci', 'prescrizioni', 'schema'].includes(key.toLowerCase()) && Array.isArray(val)) {
-                    val.forEach(t => {
-                      if (t && typeof t === 'object') {
-                        const farmaco = t.farmaco || t.nome_farmaco || t.principio_attivo || t.descrizione || t.nome;
-                        // Evitiamo di prendere i nomi dei pazienti se finiscono qui dentro
-                        if (farmaco && !t.diuresi && !t.cont) {
-                          terapieEstratte.push({
-                            farmaco: farmaco,
-                            dosaggio_giornaliero: Number(t.dosaggio_giornaliero || t.quantita || t.dosaggio || 1)
-                          });
-                        }
-                      }
+              piatti.forEach(item => {
+                if (item && typeof item === 'object') {
+                  // Cerchiamo le chiavi del farmaco
+                  const nomeFarmaco = item.farmaco || item.nome_farmaco || item.principio_attivo || item.descrizione || item.nome;
+                  // Se troviamo un nome valido e non è una scheda anagrafica pura
+                  if (nomeFarmaco && typeof nomeFarmaco === 'string' && nomeFarmaco.length > 1 && !item.cognome && !item.stanza) {
+                    terapieEstratte.push({
+                      farmaco: nomeFarmaco,
+                      dosaggio_giornaliero: Number(item.dosaggio_giornaliero || item.quantita || item.dosaggio || 1)
                     });
                   }
-                  scansionaDatabase(val);
-                });
-              }
+                  // Cerca anche all'interno di eventuali sotto-proprietà o elenchi del record
+                  Object.values(item).forEach(val => {
+                    if (Array.isArray(val)) {
+                      val.forEach(sub => {
+                        if (sub && typeof sub === 'object') {
+                          const subNome = sub.farmaco || sub.nome_farmaco || sub.principio_attivo || sub.descrizione || sub.nome;
+                          if (subNome && typeof subNome === 'string' && subNome.length > 1 && !sub.cognome) {
+                            terapieEstratte.push({
+                              farmaco: subNome,
+                              dosaggio_giornaliero: Number(sub.dosaggio_giornaliero || sub.quantita || sub.dosaggio || 1)
+                            });
+                          }
+                        }
+                      });
+                    }
+                  });
+                }
+              });
             };
 
-            scansionaDatabase(rawData);
+            raccogliElementi(listeTerapie);
+            raccogliElementi(listePrescrizioni);
           }
         });
       }
+
+      console.log("Terapie finali estratte:", terapieEstratte);
 
       const fabbisognoCalcolato = calcolaFabbisognoDaTerapie(terapieEstratte);
       setRisultati(fabbisognoCalcolato);
@@ -119,13 +132,10 @@ export default function SincronizzazioneTerapieCard() {
         </div>
       )}
 
-      {/* Riquadro di diagnostica per vedere le sezioni del database */}
       {strutturaInfo && listaFarmaciCalcolati.length === 0 && (
         <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs space-y-1 text-amber-900">
-          <p className="font-semibold">Struttura database analizzata con successo:</p>
-          <p>• Proprietà principali (Root): <strong>{strutturaInfo.rootKeys.join(', ')}</strong></p>
-          <p>• Sotto-elenchi in "liste": <strong>{strutturaInfo.listeKeys.length > 0 ? strutturaInfo.listeKeys.join(', ') : 'Nessuna lista trovata'}</strong></p>
-          <p className="text-[11px] text-amber-700 mt-1">Non ho ancora trovato una sezione nominata "terapie" o "farmaci". Guardiamo l'elenco sopra per capire come si chiama la sezione giusta!</p>
+          <p className="font-semibold">Analisi completata sulle liste "terapie" e "fasas_16a_prescr":</p>
+          <p className="text-[11px] text-amber-700">Le sezioni sono state interrogate, ma l'array risultante non ha restituito voci compatibili con i campi attesi. Clicca su "Mostra codice JSON" qui sotto per ispezionare cosa c'è dentro.</p>
         </div>
       )}
 
