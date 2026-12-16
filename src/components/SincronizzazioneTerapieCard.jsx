@@ -10,24 +10,7 @@ export default function SincronizzazioneTerapieCard() {
   const [risultati, setRisultati] = useState(null);
   const [vistaTabella, setVistaTabella] = useState(true);
 
-  // Filtro intelligente per distinguere i veri farmaci dai nomi dei pazienti
-  const isLikelyMedication = (str) => {
-    if (!str || typeof str !== 'string') return false;
-    const cleaned = str.trim();
-    if (cleaned.length < 3) return false;
-
-    const lower = cleaned.toLowerCase();
-
-    // I farmaci di solito contengono numeri, dosaggi o unità di misura (mg, ml, cp, fl, UI, ecc.) o lettere maiuscole
-    const hasDrugIdentifiers = /[0-9]|mg|ml|cp|cpr|fl|ui|gtt|gocce|bustine|orale|fiale|cps|cpr|c,p|[A-Z]{3,}/.test(cleaned);
-    
-    // Se è solo nome e cognome in minuscolo senza alcun dosaggio o numero, è un paziente (da scartare)
-    const isPersonName = /^[a-zà-ù]+\s+[a-zà-ù]+$/.test(lower) && !hasDrugIdentifiers;
-
-    return !isPersonName && hasDrugIdentifiers;
-  };
-
-  const handleSincronizza = async () => {
+const handleSincronizza = async () => {
     setLoading(true);
     setErrorMsg(null);
     
@@ -43,50 +26,86 @@ export default function SincronizzazioneTerapieCard() {
       const datiStato = res.data;
       let terapieEstratte = [];
 
-      const estraiTerapiePulite = (obj) => {
-        if (!obj || typeof obj !== 'object') return;
-
-        if (Array.isArray(obj)) {
-          obj.forEach(el => estraiTerapiePulite(el));
-        } else {
-          // Controlliamo tutte le proprietà dell'oggetto alla ricerca di stringhe di farmaci validi
-          Object.entries(obj).forEach(([key, val]) => {
-            if (typeof val === 'string' && isLikleyMedicationSafe(val)) {
-              terapieEstratte.push({
-                farmaco: val,
-                dosaggio_giornaliero: Number(obj.dosaggio_giornaliero || obj.quantita || obj.dosaggio || 1)
-              });
-            } else if (val && typeof val === 'object') {
-              estraiTerapiePulite(val);
-            }
-          });
-        }
-      };
-
-      // Funzione di sicurezza per richiamare il filtro
-      const isLikleyMedicationSafe = (text) => isLikelyMedication(text);
-
       if (Array.isArray(datiStato)) {
         datiStato.forEach(row => {
           let rawData = row.dati;
           if (typeof rawData === 'string') {
             try {
               rawData = JSON.parse(rawData);
-            } catch (e) {}
-          }
-          if (rawData) {
-            // Isoliamo la sezione liste se esiste, oppure scansioniamo tutto
-            const listeTerapie = rawData.liste?.terapie;
-            const listePrescrizioni = rawData.liste?.fasas_16a_prescr;
-            
-            if (listeTerapie) estraiTerapiePulite(listeTerapie);
-            if (listePrescrizioni) estraiTerapiePulite(listePrescrizioni);
-            
-            // Se non bastasse, facciamo una scansione di tutto il blocco 'liste'
-            if (terapieEstratte.length === 0 && rawData.liste) {
-              estraiTerapiePulite(rawData.liste);
+            } catch (e) {
+              rawData = null;
             }
           }
+
+          if (!rawData || typeof rawData !== 'object') return;
+
+          // Cicliamo ogni ospite identificato dalla chiave "indice|NOME"
+          Object.entries(rawData).forEach(([key, val]) => {
+            if (!val || typeof val !== 'object' || !val.grid) return;
+
+            // Identificativo anonimo per la privacy (es. Ospite 0, Ospite 1...)
+            const ospiteIndex = key.split('|')[0] || key;
+            const anonOspiteId = `Ospite ${ospiteIndex}`;
+
+            // 1. Terapie Orali fisse (Ore 8, 12, 18, 20)
+            const terapieF = val.grid.f || [];
+            terapieF.forEach(item => {
+              if (item.k === 'd' && item.n && item.n.trim()) {
+                const nome = item.n.trim();
+                const nomeUpper = nome.toUpperCase();
+
+                // Esclusione Fortimel / enterale
+                if (nomeUpper.includes('FORTIMEL') || nomeUpper.includes('ENTERALE')) return;
+
+                const isGocce = /gtt|gocce/i.test(nome);
+                const isMensile = item.fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome);
+                const qDose = Number(item.q) || 1;
+
+                // Calcolo posologia: 1 a mese se gocce/mensile, altrimenti qDose * 31
+                const dosaggioGiornaliero = (isGocce || isMensile) ? (1 / 31) : qDose;
+
+                terapieEstratte.push({
+                  farmaco: nome,
+                  dosaggio_giornaliero: dosaggioGiornaliero,
+                  ospite_id: anonOspiteId
+                });
+              }
+            });
+
+            // 2. Altre vie (Cerotti, SC, IM, EV) - Con esclusione categorica di S.O.
+            const terapieR = val.grid.r || [];
+            let isSezioneSO = false;
+
+            terapieR.forEach(item => {
+              if (item.k === 'b') {
+                // Attiva l'esclusione appena incontra l'intestazione S.O. (Al bisogno)
+                isSezioneSO = Boolean(item.so === 1 || (item.t && item.t.toUpperCase().includes('S.O.')));
+                return;
+              }
+
+              if (isSezioneSO) return; // Esclude tutte le terapie al bisogno
+
+              if (item.k === 'd' && item.n && item.n.trim()) {
+                const nome = item.n.trim();
+                const nomeUpper = nome.toUpperCase();
+
+                // Esclusione Fortimel / enterale
+                if (nomeUpper.includes('FORTIMEL') || nomeUpper.includes('ENTERALE')) return;
+
+                const isGocce = /gtt|gocce/i.test(nome);
+                const isMensile = item.fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome);
+                const qDose = Number(item.q) || 1;
+
+                const dosaggioGiornaliero = (isGocce || isMensile) ? (1 / 31) : qDose;
+
+                terapieEstratte.push({
+                  farmaco: nome,
+                  dosaggio_giornaliero: dosaggioGiornaliero,
+                  ospite_id: anonOspiteId
+                });
+              }
+            });
+          });
         });
       }
 
