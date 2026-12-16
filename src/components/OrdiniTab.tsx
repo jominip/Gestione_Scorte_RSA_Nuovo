@@ -1035,7 +1035,41 @@ const getItemsToMark = (kind: 'acc' | 'non') =>
         <p>✉️ L'ordine è pronto da inviare a: <strong>farmaci.leresidenze@leresidenze.it</strong></p>
       </div>
 
-      <SincronizzazioneTerapieCard />
+      {/* Banner moderno per aprire la schermata a tutto schermo */}
+      {!soloPresidi && (
+        <div className="bg-gradient-to-r from-teal-50 via-emerald-50 to-teal-50 border border-teal-200/80 p-4 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm my-4">
+          <div className="flex items-center gap-3">
+            <span className="p-2.5 bg-teal-600 text-white rounded-xl shadow-sm">
+              <Pill className="h-5 w-5" />
+            </span>
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <span>Fabbisogno Mensile Terapie (31 Giorni)</span>
+                <span className="text-[10px] bg-teal-100 text-teal-800 font-extrabold px-2 py-0.5 rounded-full">
+                  Schermo Intero
+                </span>
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Calcolo avanzato diviso per Quota ACC e Quota NON ACC con dettaglio per ospite.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowFabbisognoPage(true)}
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all whitespace-nowrap active:scale-95"
+          >
+            <span>Apri Fabbisogno a Tutto Schermo</span>
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Pagina dedicata a tutto schermo con pulsante flottante ← Torna a Ordini */}
+      {showFabbisognoPage && (
+        <FabbisognoTerapiePage onBack={() => setShowFabbisognoPage(false)} />
+      )}
 
                   {!soloPresidi && renderFarmaciTable(farmaciList)}
       {!soloPresidi && orderFilter !== 'non' && renderAltreTable(altreList)}
