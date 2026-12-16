@@ -66,30 +66,83 @@ console.log("Risultato grezzo da statoService:", res);
         cercaOspitiProfondo(rawData);
         console.log(`Ospiti trovati con scheda terapie: ${ospitiTrovati.length}`);
 
-        // Elaboriamo ciascun ospite trovato
+// Funzione per calcolare la dose mensile a 31 giorni in base alla forma
+        const calcolaDoseFarmaco = (item) => {
+          const nome = (item.n || '').trim();
+          const nomeUpper = nome.toUpperCase();
+          const qNum = Number(item.q) || 1;
+          const fr = (item.fr || '').toLowerCase();
+
+          // 1. Esclusione Fortimel / Nutrizione Enterale
+          if (nomeUpper.includes('FORTIMEL') || nomeUpper.includes('ENTERALE')) return null;
+
+          // 2. Insuline (Rapida ai pasti, Lenta la sera, ecc.)
+          if (/insulina|lantus|novorapid|humalog|toujeo|tresiba|abasaglar|fiasp|apidra|levemir|solostar|flexpen|kwikpen/i.test(nome)) {
+            const uiGiorno = qNum > 0 ? qNum : 10;
+            const uiMese = uiGiorno * 31;
+            // 1 penna = 300 UI, con minimo 1 penna per la scadenza a 28 giorni
+            const penne = Math.max(1, Math.ceil(uiMese / 300));
+            return { quantita_31gg: penne, unita: 'penne' };
+          }
+
+          // 3. Dibase e Vitamina D (Settimanale, Quindicinale, Mensile, Gocce)
+          if (/dibase|colecalciferolo|vitamina\s*d/i.test(nome)) {
+            if (/gtt|gocce/i.test(nome)) return { quantita_31gg: 1, unita: 'fl' };
+            // Settimanale: 1 volta alla settimana = 4 flaconi al mese
+            if (/settiman|1\s*v.*sett|ogni\s*7/i.test(nome) || fr === 's1') {
+              return { quantita_31gg: 4, unita: 'fl' };
+            }
+            // Quindicinale: 2 volte al mese = 2 flaconi al mese
+            if (/quindic|2\s*v.*mese|ogni\s*15/i.test(nome) || fr === 'm2') {
+              return { quantita_31gg: 2, unita: 'fl' };
+            }
+            // Mensile: 1 volta al mese = 1 flacone al mese
+            if (/mensil|1\s*v.*mese/i.test(nome) || fr === 'm1') {
+              return { quantita_31gg: 1, unita: 'fl' };
+            }
+            return { quantita_31gg: 1, unita: 'fl' };
+          }
+
+          // 4. Clexane ed Eparine (siringhe sottocute giornaliere)
+          if (/clexane|enoxaparina|seledie|fraxiparina|innohep/i.test(nome)) {
+            return { quantita_31gg: qNum * 31, unita: 'fiale' };
+          }
+
+          // 5. Flaconi multidose, gocce, puff, colliri, spray
+          if (/gtt|gocce|puff|spray|inalat|collir|sciropp/i.test(nome)) {
+            return { quantita_31gg: 1, unita: 'confez' };
+          }
+
+          // 6. Terapie mensili con fr: 'm1'
+          if (fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome)) {
+            return { quantita_31gg: 1, unita: 'pz' };
+          }
+
+          // 7. Compresse, capsule, bustine ordinarie: dose giornaliera * 31
+          return { quantita_31gg: qNum * 31, unita: 'cp' };
+        };
+
+        // Elaboriamo ciascun ospite trovato distinguendo ACC e NON ACC
         ospitiTrovati.forEach(({ key, data: val }) => {
           const ospiteIndex = key.split('|')[0] || key;
           const anonOspiteId = `Ospite ${ospiteIndex}`;
+
+          // Distinzione Accreditato (SI) vs Non Accreditato (NO/default)
+          const rawAcc = String(val.acc || val.a || '').trim().toUpperCase();
+          const regimeOspite = (rawAcc === 'SI' || rawAcc === 'SÌ' || rawAcc === 'ACC') ? 'ACC' : 'NON_ACC';
 
           // 1. Terapie Orali fisse (Ore 8, 12, 18, 20)
           const terapieF = val.grid.f || [];
           terapieF.forEach(item => {
             if (item.k === 'd' && item.n && item.n.trim()) {
-              const nome = item.n.trim();
-              const nomeUpper = nome.toUpperCase();
-
-              // Esclusione Fortimel / nutrizione enterale
-              if (nomeUpper.includes('FORTIMEL') || nomeUpper.includes('ENTERALE')) return;
-
-              const isGocce = /gtt|gocce/i.test(nome);
-              const isMensile = item.fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome);
-              const qDose = Number(item.q) || 1;
-
-              const dosaggioGiornaliero = (isGocce || isMensile) ? (1 / 31) : qDose;
+              const resDose = calcolaDoseFarmaco(item);
+              if (!resDose) return; // Escluso Fortimel/enterale
 
               terapieEstratte.push({
-                farmaco: nome,
-                dosaggio_giornaliero: dosaggioGiornaliero,
+                farmaco: item.n.trim(),
+                quantita_31gg: resDose.quantita_31gg,
+                unita: resDose.unita,
+                regime: regimeOspite,
                 ospite_id: anonOspiteId
               });
             }
@@ -108,21 +161,14 @@ console.log("Risultato grezzo da statoService:", res);
             if (isSezioneSO) return; // Salta S.O.
 
             if (item.k === 'd' && item.n && item.n.trim()) {
-              const nome = item.n.trim();
-              const nomeUpper = nome.toUpperCase();
-
-              // Esclusione Fortimel / nutrizione enterale
-              if (nomeUpper.includes('FORTIMEL') || nomeUpper.includes('ENTERALE')) return;
-
-              const isGocce = /gtt|gocce/i.test(nome);
-              const isMensile = item.fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome);
-              const qDose = Number(item.q) || 1;
-
-              const dosaggioGiornaliero = (isGocce || isMensile) ? (1 / 31) : qDose;
+              const resDose = calcolaDoseFarmaco(item);
+              if (!resDose) return; // Escluso Fortimel/enterale
 
               terapieEstratte.push({
-                farmaco: nome,
-                dosaggio_giornaliero: dosaggioGiornaliero,
+                farmaco: item.n.trim(),
+                quantita_31gg: resDose.quantita_31gg,
+                unita: resDose.unita,
+                regime: regimeOspite,
                 ospite_id: anonOspiteId
               });
             }
