@@ -8,13 +8,28 @@ export default function SincronizzazioneTerapieCard() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
   const [risultati, setRisultati] = useState(null);
-  const [strutturaInfo, setStrutturaInfo] = useState(null);
   const [vistaTabella, setVistaTabella] = useState(true);
+
+  // Filtro intelligente per distinguere i veri farmaci dai nomi dei pazienti
+  const isLikelyMedication = (str) => {
+    if (!str || typeof str !== 'string') return false;
+    const cleaned = str.trim();
+    if (cleaned.length < 3) return false;
+
+    const lower = cleaned.toLowerCase();
+
+    // I farmaci di solito contengono numeri, dosaggi o unità di misura (mg, ml, cp, fl, UI, ecc.) o lettere maiuscole
+    const hasDrugIdentifiers = /[0-9]|mg|ml|cp|cpr|fl|ui|gtt|gocce|bustine|orale|fiale|cps|cpr|c,p|[A-Z]{3,}/.test(cleaned);
+    
+    // Se è solo nome e cognome in minuscolo senza alcun dosaggio o numero, è un paziente (da scartare)
+    const isPersonName = /^[a-zà-ù]+\s+[a-zà-ù]+$/.test(lower) && !hasDrugIdentifiers;
+
+    return !isPersonName && hasDrugIdentifiers;
+  };
 
   const handleSincronizza = async () => {
     setLoading(true);
     setErrorMsg(null);
-    setStrutturaInfo(null);
     
     try {
       const res = await caricaStatoTerapie();
@@ -28,6 +43,29 @@ export default function SincronizzazioneTerapieCard() {
       const datiStato = res.data;
       let terapieEstratte = [];
 
+      const estraiTerapiePulite = (obj) => {
+        if (!obj || typeof obj !== 'object') return;
+
+        if (Array.isArray(obj)) {
+          obj.forEach(el => estraiTerapiePulite(el));
+        } else {
+          // Controlliamo tutte le proprietà dell'oggetto alla ricerca di stringhe di farmaci validi
+          Object.entries(obj).forEach(([key, val]) => {
+            if (typeof val === 'string' && isLikleyMedicationSafe(val)) {
+              terapieEstratte.push({
+                farmaco: val,
+                dosaggio_giornaliero: Number(obj.dosaggio_giornaliero || obj.quantita || obj.dosaggio || 1)
+              });
+            } else if (val && typeof val === 'object') {
+              estraiTerapiePulite(val);
+            }
+          });
+        }
+      };
+
+      // Funzione di sicurezza per richiamare il filtro
+      const isLikleyMedicationSafe = (text) => isLikelyMedication(text);
+
       if (Array.isArray(datiStato)) {
         datiStato.forEach(row => {
           let rawData = row.dati;
@@ -37,57 +75,22 @@ export default function SincronizzazioneTerapieCard() {
             } catch (e) {}
           }
           if (rawData) {
-            const rootKeys = Object.keys(rawData);
-            const listeKeys = rawData.liste ? Object.keys(rawData.liste) : [];
-            setStrutturaInfo({ rootKeys, listeKeys });
-
-            // PUNTIAMO DRITTI ALLA LISTA 'terapie' e 'fasas_16a_prescr'
+            // Isoliamo la sezione liste se esiste, oppure scansioniamo tutto
             const listeTerapie = rawData.liste?.terapie;
             const listePrescrizioni = rawData.liste?.fasas_16a_prescr;
-
-            const raccogliElementi = (targetArr) => {
-              if (!Array.isArray(targetArr)) return;
-              // Appiattiamo eventuali array annidati (matrici di blocchi/ospiti)
-              const piatti = [].concat(...targetArr).flat(Infinity);
-              
-              piatti.forEach(item => {
-                if (item && typeof item === 'object') {
-                  // Cerchiamo le chiavi del farmaco
-                  const nomeFarmaco = item.farmaco || item.nome_farmaco || item.principio_attivo || item.descrizione || item.nome;
-                  // Se troviamo un nome valido e non è una scheda anagrafica pura
-                  if (nomeFarmaco && typeof nomeFarmaco === 'string' && nomeFarmaco.length > 1 && !item.cognome && !item.stanza) {
-                    terapieEstratte.push({
-                      farmaco: nomeFarmaco,
-                      dosaggio_giornaliero: Number(item.dosaggio_giornaliero || item.quantita || item.dosaggio || 1)
-                    });
-                  }
-                  // Cerca anche all'interno di eventuali sotto-proprietà o elenchi del record
-                  Object.values(item).forEach(val => {
-                    if (Array.isArray(val)) {
-                      val.forEach(sub => {
-                        if (sub && typeof sub === 'object') {
-                          const subNome = sub.farmaco || sub.nome_farmaco || sub.principio_attivo || sub.descrizione || sub.nome;
-                          if (subNome && typeof subNome === 'string' && subNome.length > 1 && !sub.cognome) {
-                            terapieEstratte.push({
-                              farmaco: subNome,
-                              dosaggio_giornaliero: Number(sub.dosaggio_giornaliero || sub.quantita || sub.dosaggio || 1)
-                            });
-                          }
-                        }
-                      });
-                    }
-                  });
-                }
-              });
-            };
-
-            raccogliElementi(listeTerapie);
-            raccogliElementi(listePrescrizioni);
+            
+            if (listeTerapie) estraiTerapiePulite(listeTerapie);
+            if (listePrescrizioni) estraiTerapiePulite(listePrescrizioni);
+            
+            // Se non bastasse, facciamo una scansione di tutto il blocco 'liste'
+            if (terapieEstratte.length === 0 && rawData.liste) {
+              estraiTerapiePulite(rawData.liste);
+            }
           }
         });
       }
 
-      console.log("Terapie finali estratte:", terapieEstratte);
+      console.log("Farmaci reali filtrati:", terapieEstratte);
 
       const fabbisognoCalcolato = calcolaFabbisognoDaTerapie(terapieEstratte);
       setRisultati(fabbisognoCalcolato);
@@ -129,13 +132,6 @@ export default function SincronizzazioneTerapieCard() {
         <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
           <AlertCircle className="h-4 w-4 text-red-500 shrink-0" />
           <span className="flex-1"><strong>Attenzione:</strong> {errorMsg}</span>
-        </div>
-      )}
-
-      {strutturaInfo && listaFarmaciCalcolati.length === 0 && (
-        <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs space-y-1 text-amber-900">
-          <p className="font-semibold">Analisi completata sulle liste "terapie" e "fasas_16a_prescr":</p>
-          <p className="text-[11px] text-amber-700">Le sezioni sono state interrogate, ma l'array risultante non ha restituito voci compatibili con i campi attesi. Clicca su "Mostra codice JSON" qui sotto per ispezionare cosa c'è dentro.</p>
         </div>
       )}
 
