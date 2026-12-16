@@ -8,13 +8,13 @@ export default function SincronizzazioneTerapieCard() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
   const [risultati, setRisultati] = useState(null);
-  const [rawSnippet, setRawSnippet] = useState(null);
+  const [strutturaInfo, setStrutturaInfo] = useState(null);
   const [vistaTabella, setVistaTabella] = useState(true);
 
   const handleSincronizza = async () => {
     setLoading(true);
     setErrorMsg(null);
-    setRawSnippet(null);
+    setStrutturaInfo(null);
     
     try {
       const res = await caricaStatoTerapie();
@@ -37,29 +37,41 @@ export default function SincronizzazioneTerapieCard() {
             } catch (e) {}
           }
           if (rawData) {
-            // Mostriamo un'anteprima dei dati grezzi a schermo per capire la struttura
-            setRawSnippet(JSON.stringify(rawData, null, 2).slice(0, 1500));
+            // Analizziamo la struttura per mostrarti le sezioni
+            const rootKeys = Object.keys(rawData);
+            const listeKeys = rawData.liste ? Object.keys(rawData.liste) : [];
+            setStrutturaInfo({ rootKeys, listeKeys });
 
-            // Funzione di scansione estesa
-            const scansionaTutto = (obj) => {
+            // Funzione di scansione intelligente che cerca array di terapie o farmaci
+            const scansionaDatabase = (obj) => {
               if (!obj || typeof obj !== 'object') return;
+              
               if (Array.isArray(obj)) {
-                obj.forEach(el => scansionaTutto(el));
+                obj.forEach(el => scansionaDatabase(el));
               } else {
-                // Cerchiamo qualsiasi oggetto che abbia chiavi riconducibili a farmaci o terapie
-                const chiaveFarmaco = obj.farmaco || obj.nome_farmaco || obj.principio_attivo || obj.descrizione || obj.farmaco_nome;
-                if (chiaveFarmaco && typeof chiaveFarmaco === 'string' && chiaveFarmaco.length > 2) {
-                  // Escludiamo se è chiaramente un nome di un ospite (se abbiamo riscontro)
-                  terapieEstratte.push({
-                    farmaco: chiaveFarmaco,
-                    dosaggio_giornaliero: Number(obj.dosaggio_giornaliero || obj.quantita || obj.dosaggio || obj.qta || 1)
-                  });
-                }
-                Object.values(obj).forEach(val => scansionaTutto(val));
+                // Esploriamo tutte le chiavi dell'oggetto
+                Object.entries(obj).forEach(([key, val]) => {
+                  // Se troviamo una chiave che sembra contenere terapie o farmaci
+                  if (['terapie', 'farmaci', 'prescrizioni', 'schema'].includes(key.toLowerCase()) && Array.isArray(val)) {
+                    val.forEach(t => {
+                      if (t && typeof t === 'object') {
+                        const farmaco = t.farmaco || t.nome_farmaco || t.principio_attivo || t.descrizione || t.nome;
+                        // Evitiamo di prendere i nomi dei pazienti se finiscono qui dentro
+                        if (farmaco && !t.diuresi && !t.cont) {
+                          terapieEstratte.push({
+                            farmaco: farmaco,
+                            dosaggio_giornaliero: Number(t.dosaggio_giornaliero || t.quantita || t.dosaggio || 1)
+                          });
+                        }
+                      }
+                    });
+                  }
+                  scansionaDatabase(val);
+                });
               }
             };
 
-            scansionaTutto(rawData);
+            scansionaDatabase(rawData);
           }
         });
       }
@@ -107,13 +119,13 @@ export default function SincronizzazioneTerapieCard() {
         </div>
       )}
 
-      {/* Anteprima grezza del database per capire la struttura */}
-      {rawSnippet && listaFarmaciCalcolati.length === 0 && (
-        <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs space-y-2">
-          <p className="font-semibold text-amber-900">Database letto, ma nessun farmaco trovato con i criteri attuali. Ecco un'anteprima del testo JSON nel database:</p>
-          <pre className="bg-slate-900 text-slate-100 p-2 rounded max-h-40 overflow-y-auto text-[10px]">
-            {rawSnippet}
-          </pre>
+      {/* Riquadro di diagnostica per vedere le sezioni del database */}
+      {strutturaInfo && listaFarmaciCalcolati.length === 0 && (
+        <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs space-y-1 text-amber-900">
+          <p className="font-semibold">Struttura database analizzata con successo:</p>
+          <p>• Proprietà principali (Root): <strong>{strutturaInfo.rootKeys.join(', ')}</strong></p>
+          <p>• Sotto-elenchi in "liste": <strong>{strutturaInfo.listeKeys.length > 0 ? strutturaInfo.listeKeys.join(', ') : 'Nessuna lista trovata'}</strong></p>
+          <p className="text-[11px] text-amber-700 mt-1">Non ho ancora trovato una sezione nominata "terapie" o "farmaci". Guardiamo l'elenco sopra per capire come si chiama la sezione giusta!</p>
         </div>
       )}
 
