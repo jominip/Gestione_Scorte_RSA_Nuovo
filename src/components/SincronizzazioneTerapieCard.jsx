@@ -10,6 +10,34 @@ export default function SincronizzazioneTerapieCard() {
   const [risultati, setRisultati] = useState(null);
   const [vistaTabella, setVistaTabella] = useState(true);
 
+  // Funzione ricorsiva universale per trovare qualsiasi terapia nel JSON di Appwrite
+  const cercaTerapieRicorsive = (node, collected = []) => {
+    if (!node || typeof node !== 'object') return collected;
+
+    if (Array.isArray(node)) {
+      node.forEach(item => {
+        if (item && typeof item === 'object') {
+          // Se l'oggetto ha caratteristiche tipiche di una prescrizione/farmaco
+          if (
+            item.farmaco || 
+            item.nome_farmaco || 
+            item.principio_attivo || 
+            item.dosaggio_giornaliero || 
+            item.posologia
+          ) {
+            collected.push(item);
+          }
+          cercaTerapieRicorsive(item, collected);
+        }
+      });
+    } else {
+      Object.values(node).forEach(val => {
+        cercaTerapieRicorsive(val, collected);
+      });
+    }
+    return collected;
+  };
+
   const handleSincronizza = async () => {
     setLoading(true);
     setErrorMsg(null);
@@ -23,12 +51,13 @@ export default function SincronizzazioneTerapieCard() {
         return;
       }
 
+      console.log("Dati grezzi ricevuti da Appwrite:", res.data);
+
       const datiStato = res.data;
       let terapieEstratte = [];
 
       if (Array.isArray(datiStato)) {
         datiStato.forEach(row => {
-          // Leggiamo dalla colonna corretta 'dati'
           let rawData = row.dati;
           if (typeof rawData === 'string') {
             try {
@@ -36,20 +65,14 @@ export default function SincronizzazioneTerapieCard() {
             } catch (e) {}
           }
           if (rawData) {
-            if (Array.isArray(rawData.terapie)) {
-              terapieEstratte.push(...rawData.terapie);
-            }
-            if (Array.isArray(rawData.ospiti)) {
-              rawData.ospiti.forEach(ospite => {
-                if (Array.isArray(ospite.terapie)) terapieEstratte.push(...ospite.terapie);
-              });
-            }
-            if (Array.isArray(rawData)) {
-              terapieEstratte.push(...rawData);
-            }
+            // Eseguiamo la ricerca profonda universale
+            const trovate = cercaTerapieRicorsive(rawData);
+            terapieEstratte.push(...trovate);
           }
         });
       }
+
+      console.log("Terapie estratte con successo:", terapieEstratte);
 
       const fabbisognoCalcolato = calcolaFabbisognoDaTerapie(terapieEstratte);
       setRisultati(fabbisognoCalcolato);
