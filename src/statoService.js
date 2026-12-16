@@ -2,13 +2,12 @@
 import { appwriteSupabase } from './lib/appwrite';
 
 /**
- * Legge la tabella 'stato' da Appwrite in SOLA LETTURA
- * per ricavare i dati del Foglio Terapie (ospiti e terapie).
+ * Legge la tabella di stato da Appwrite usando l'ID corretto in SOLA LETTURA.
  */
 export async function caricaStatoTerapie() {
   try {
     const { data, error } = await appwriteSupabase
-      .from('stato')
+      .from('6b0c13040021f5459856')
       .select('*');
 
     if (error) {
