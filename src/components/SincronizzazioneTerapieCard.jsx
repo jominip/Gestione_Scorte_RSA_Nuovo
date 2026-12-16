@@ -23,112 +23,112 @@ const handleSincronizza = async () => {
         return;
       }
 
-      const datiStato = res.data;
+console.log("Risultato grezzo da statoService:", res);
+
+      // Normalizziamo le righe (supporta array, .documents o oggetto singolo)
+      const righe = Array.isArray(res.data)
+        ? res.data
+        : (res.data?.documents || (res.data ? [res.data] : []));
+
       let terapieEstratte = [];
 
-      if (Array.isArray(datiStato)) {
-        datiStato.forEach(row => {
-          let rawData = row.dati;
-          if (typeof rawData === 'string') {
-            try {
-              rawData = JSON.parse(rawData);
-            } catch (e) {
-              rawData = null;
-            }
+      righe.forEach(row => {
+        let rawData = row?.dati !== undefined ? row.dati : row;
+        if (typeof rawData === 'string') {
+          try {
+            rawData = JSON.parse(rawData);
+          } catch (e) {
+            console.error("Errore JSON.parse dati:", e);
+            rawData = null;
+          }
+        }
+
+        if (!rawData || typeof rawData !== 'object') return;
+
+        // Ricerca ricorsiva profonda: trova tutti gli oggetti con .grid a qualunque profondità
+        const ospitiTrovati = [];
+        const cercaOspitiProfondo = (obj, path = '') => {
+          if (!obj || typeof obj !== 'object') return;
+          
+          // Se l'oggetto ha la proprietà grid con 'f' o 'r', è la scheda di un ospite!
+          if (obj.grid && (Array.isArray(obj.grid.f) || Array.isArray(obj.grid.r))) {
+            ospitiTrovati.push({ key: path, data: obj });
+            return;
           }
 
-          if (!rawData || typeof rawData !== 'object') return;
+          Object.entries(obj).forEach(([k, v]) => {
+            if (v && typeof v === 'object' && !Array.isArray(v) && k !== 'grid') {
+              cercaOspitiProfondo(v, k);
+            }
+          });
+        };
 
-          // Raccogliamo tutti gli ospiti con .grid (sia alla radice che dentro sotto-oggetti come schede/terapie)
-          const ospitiTrovati = [];
-          
-          const cercaOspiti = (obj) => {
-            if (!obj || typeof obj !== 'object') return;
-            Object.entries(obj).forEach(([k, v]) => {
-              if (v && typeof v === 'object' && v.grid) {
-                ospitiTrovati.push({ key: k, data: v });
-              } else if (v && typeof v === 'object' && !Array.isArray(v) && k !== 'grid') {
-                // Se è un contenitore (es. schede, pazienti), controlliamo dentro
-                Object.entries(v).forEach(([subK, subV]) => {
-                  if (subV && typeof subV === 'object' && subV.grid) {
-                    ospitiTrovati.push({ key: subK, data: subV });
-                  }
-                });
-              }
-            });
-          };
+        cercaOspitiProfondo(rawData);
+        console.log(`Ospiti trovati con scheda terapie: ${ospitiTrovati.length}`);
 
-          cercaOspiti(rawData);
-          console.log(`Ospiti trovati con scheda terapie: ${ospitiTrovati.length}`);
+        // Elaboriamo ciascun ospite trovato
+        ospitiTrovati.forEach(({ key, data: val }) => {
+          const ospiteIndex = key.split('|')[0] || key;
+          const anonOspiteId = `Ospite ${ospiteIndex}`;
 
-          // Cicliamo ciascun ospite trovato
-          ospitiTrovati.forEach(({ key, data: val }) => {
-            // Identificativo anonimo per la privacy (es. Ospite 0, Ospite 1...)
-            const ospiteIndex = key.split('|')[0] || key;
-            const anonOspiteId = `Ospite ${ospiteIndex}`;
+          // 1. Terapie Orali fisse (Ore 8, 12, 18, 20)
+          const terapieF = val.grid.f || [];
+          terapieF.forEach(item => {
+            if (item.k === 'd' && item.n && item.n.trim()) {
+              const nome = item.n.trim();
+              const nomeUpper = nome.toUpperCase();
 
-            // 1. Terapie Orali fisse (Ore 8, 12, 18, 20)
-            const terapieF = val.grid.f || [];
-            terapieF.forEach(item => {
-              if (item.k === 'd' && item.n && item.n.trim()) {
-                const nome = item.n.trim();
-                const nomeUpper = nome.toUpperCase();
+              // Esclusione Fortimel / nutrizione enterale
+              if (nomeUpper.includes('FORTIMEL') || nomeUpper.includes('ENTERALE')) return;
 
-                // Esclusione Fortimel / enterale
-                if (nomeUpper.includes('FORTIMEL') || nomeUpper.includes('ENTERALE')) return;
+              const isGocce = /gtt|gocce/i.test(nome);
+              const isMensile = item.fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome);
+              const qDose = Number(item.q) || 1;
 
-                const isGocce = /gtt|gocce/i.test(nome);
-                const isMensile = item.fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome);
-                const qDose = Number(item.q) || 1;
+              const dosaggioGiornaliero = (isGocce || isMensile) ? (1 / 31) : qDose;
 
-                // Calcolo posologia: 1 a mese se gocce/mensile, altrimenti qDose * 31
-                const dosaggioGiornaliero = (isGocce || isMensile) ? (1 / 31) : qDose;
+              terapieEstratte.push({
+                farmaco: nome,
+                dosaggio_giornaliero: dosaggioGiornaliero,
+                ospite_id: anonOspiteId
+              });
+            }
+          });
 
-                terapieEstratte.push({
-                  farmaco: nome,
-                  dosaggio_giornaliero: dosaggioGiornaliero,
-                  ospite_id: anonOspiteId
-                });
-              }
-            });
+          // 2. Altre vie (Cerotti, SC, IM, EV) - Escluso categoricamente S.O.
+          const terapieR = val.grid.r || [];
+          let isSezioneSO = false;
 
-            // 2. Altre vie (Cerotti, SC, IM, EV) - Con esclusione categorica di S.O.
-            const terapieR = val.grid.r || [];
-            let isSezioneSO = false;
+          terapieR.forEach(item => {
+            if (item.k === 'b') {
+              isSezioneSO = Boolean(item.so === 1 || (item.t && item.t.toUpperCase().includes('S.O.')));
+              return;
+            }
 
-            terapieR.forEach(item => {
-              if (item.k === 'b') {
-                // Attiva l'esclusione appena incontra l'intestazione S.O. (Al bisogno)
-                isSezioneSO = Boolean(item.so === 1 || (item.t && item.t.toUpperCase().includes('S.O.')));
-                return;
-              }
+            if (isSezioneSO) return; // Salta S.O.
 
-              if (isSezioneSO) return; // Esclude tutte le terapie al bisogno
+            if (item.k === 'd' && item.n && item.n.trim()) {
+              const nome = item.n.trim();
+              const nomeUpper = nome.toUpperCase();
 
-              if (item.k === 'd' && item.n && item.n.trim()) {
-                const nome = item.n.trim();
-                const nomeUpper = nome.toUpperCase();
+              // Esclusione Fortimel / nutrizione enterale
+              if (nomeUpper.includes('FORTIMEL') || nomeUpper.includes('ENTERALE')) return;
 
-                // Esclusione Fortimel / enterale
-                if (nomeUpper.includes('FORTIMEL') || nomeUpper.includes('ENTERALE')) return;
+              const isGocce = /gtt|gocce/i.test(nome);
+              const isMensile = item.fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome);
+              const qDose = Number(item.q) || 1;
 
-                const isGocce = /gtt|gocce/i.test(nome);
-                const isMensile = item.fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome);
-                const qDose = Number(item.q) || 1;
+              const dosaggioGiornaliero = (isGocce || isMensile) ? (1 / 31) : qDose;
 
-                const dosaggioGiornaliero = (isGocce || isMensile) ? (1 / 31) : qDose;
-
-                terapieEstratte.push({
-                  farmaco: nome,
-                  dosaggio_giornaliero: dosaggioGiornaliero,
-                  ospite_id: anonOspiteId
-                });
-              }
-            });
+              terapieEstratte.push({
+                farmaco: nome,
+                dosaggio_giornaliero: dosaggioGiornaliero,
+                ospite_id: anonOspiteId
+              });
+            }
           });
         });
-      }
-
+      });
       console.log("Farmaci reali filtrati:", terapieEstratte);
 
       const fabbisognoCalcolato = calcolaFabbisognoDaTerapie(terapieEstratte);
