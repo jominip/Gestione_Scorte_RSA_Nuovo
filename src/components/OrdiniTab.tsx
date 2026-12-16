@@ -1068,7 +1068,10 @@ const getItemsToMark = (kind: 'acc' | 'non') =>
 
       {/* Pagina dedicata a tutto schermo con pulsante flottante ← Torna a Ordini */}
       {showFabbisognoPage && (
-        <FabbisognoTerapiePage onBack={() => setShowFabbisognoPage(false)} />
+        <FabbisognoTerapiePage 
+          medications={medications} 
+          onBack={() => setShowFabbisognoPage(false)} 
+        />
       )}
 
                   {!soloPresidi && renderFarmaciTable(farmaciList)}
