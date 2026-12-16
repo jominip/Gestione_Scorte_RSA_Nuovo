@@ -9,12 +9,10 @@ export default function SincronizzazioneTerapieCard() {
   const [errorMsg, setErrorMsg] = useState(null);
   const [risultati, setRisultati] = useState(null);
   const [vistaTabella, setVistaTabella] = useState(true);
-  const [debugKeys, setDebugKeys] = useState(null);
 
   const handleSincronizza = async () => {
     setLoading(true);
     setErrorMsg(null);
-    setDebugKeys(null);
     
     try {
       const res = await caricaStatoTerapie();
@@ -25,10 +23,43 @@ export default function SincronizzazioneTerapieCard() {
         return;
       }
 
-      console.log("Risposta completa da Appwrite:", res);
-
       const datiStato = res.data;
       let terapieEstratte = [];
+
+      // Funzione di ricerca mirata e sicura delle sole prescrizioni
+      const estraiTerapieSicure = (obj) => {
+        if (!obj || typeof obj !== 'object') return;
+
+        if (Array.isArray(obj)) {
+          obj.forEach(el => estraiTerapieSicure(el));
+        } else {
+          // 1. Se l'oggetto ha un blocco di 'terapie' (array di prescrizioni)
+          if (Array.isArray(obj.terapie)) {
+            obj.terapie.forEach(terapia => {
+              if (terapia && typeof terapia === 'object') {
+                const nomeFarmaco = terapia.farmaco || terapia.nome_farmaco || terapia.principio_attivo || terapia.descrizione;
+                if (nomeFarmaco) {
+                  terapieEstratte.push({
+                    farmaco: nomeFarmaco,
+                    dosaggio_giornaliero: Number(terapia.dosaggio_giornaliero || terapia.quantita || terapia.dosaggio || 1)
+                  });
+                }
+              }
+            });
+          }
+
+          // 2. Se l'oggetto è direttamente una prescrizione (escludendo le schede anagrafiche con cognome/stanza)
+          if ((obj.farmaco || obj.nome_farmaco || obj.principio_attivo) && !obj.cognome && !obj.stanza) {
+            terapieEstratte.push({
+              farmaco: obj.farmaco || obj.nome_farmaco || obj.principio_attivo,
+              dosaggio_giornaliero: Number(obj.dosaggio_giornaliero || obj.quantita || obj.dosaggio || 1)
+            });
+          }
+
+          // Continua la ricerca ricorsiva nei sotto-oggetti
+          Object.values(obj).forEach(val => estraiTerapieSicure(val));
+        }
+      };
 
       if (Array.isArray(datiStato)) {
         datiStato.forEach(row => {
@@ -39,34 +70,12 @@ export default function SincronizzazioneTerapieCard() {
             } catch (e) {}
           }
           if (rawData) {
-            console.log("Struttura JSON trovata in 'dati':", rawData);
-            // Salviamo le chiavi principali per vederle a schermo se necessario
-            setDebugKeys(Object.keys(rawData));
-
-            // Cerchiamo in modo molto ampio: se troviamo qualsiasi array o oggetto che contiene terapie/ospiti
-            // Esploriamo ricorsivamente
-            const esplora = (obj) => {
-              if (!obj || typeof obj !== 'object') return;
-              if (Array.isArray(obj)) {
-                obj.forEach(el => esplora(el));
-              } else {
-                // Se l'oggetto ha proprietà che sembrano una terapia o un elenco
-                if (obj.farmaco || obj.nome || obj.principio || obj.descrizione || obj.terapia || obj.dosaggio) {
-                  terapieEstratte.push({
-                    farmaco: obj.farmaco || obj.nome || obj.principio || obj.descrizione || obj.terapia || 'Farmaco Sconosciuto',
-                    dosaggio_giornaliero: obj.dosaggio || obj.quantita || obj.qta || 1
-                  });
-                }
-                Object.values(obj).forEach(val => esplora(val));
-              }
-            };
-
-            esplora(rawData);
+            estraiTerapieSicure(rawData);
           }
         });
       }
 
-      console.log("Terapie estratte con successo:", terapieEstratte);
+      console.log("Terapie valide estratte:", terapieEstratte);
 
       const fabbisognoCalcolato = calcolaFabbisognoDaTerapie(terapieEstratte);
       setRisultati(fabbisognoCalcolato);
@@ -108,13 +117,6 @@ export default function SincronizzazioneTerapieCard() {
         <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
           <AlertCircle className="h-4 w-4 text-red-500 shrink-0" />
           <span className="flex-1"><strong>Attenzione:</strong> {errorMsg}</span>
-        </div>
-      )}
-
-      {debugKeys && listaFarmaciCalcolati.length === 0 && (
-        <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg text-xs text-blue-800">
-          <p className="font-semibold">Struttura JSON letta correttamente da Appwrite.</p>
-          <p className="mt-1">Sezioni principali trovate nel database: <code>{debugKeys.join(', ')}</code></p>
         </div>
       )}
 
