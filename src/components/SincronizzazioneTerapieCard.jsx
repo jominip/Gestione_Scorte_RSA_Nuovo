@@ -1,7 +1,7 @@
 // src/components/SincronizzazioneTerapieCard.jsx
 import React, { useState } from 'react';
 import { caricaStatoTerapie } from '../statoService';
-import { calcolaFabbisognoDaTerapie } from '../utils/calcScorte';
+import { calcolaFabbisognoDaTerapie } from '../calcScorte';
 
 export default function SincronizzazioneTerapieCard() {
   const [loading, setLoading] = useState(false);
