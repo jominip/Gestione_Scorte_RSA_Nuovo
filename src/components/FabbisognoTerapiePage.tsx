@@ -6,19 +6,19 @@ import {
   RefreshCw, 
   Search, 
   Pill, 
-  Users, 
   ShieldCheck, 
   AlertCircle, 
   ChevronDown, 
   ChevronRight,
-  Sparkles
+  Boxes
 } from 'lucide-react';
 
 interface FabbisognoTerapiePageProps {
+  medications?: any[];
   onBack: () => void;
 }
 
-export default function FabbisognoTerapiePage({ onBack }: FabbisognoTerapiePageProps) {
+export default function FabbisognoTerapiePage({ medications = [], onBack }: FabbisognoTerapiePageProps) {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [risultati, setRisultati] = useState<Record<string, any> | null>(null);
@@ -26,17 +26,33 @@ export default function FabbisognoTerapiePage({ onBack }: FabbisognoTerapiePageP
   const [regimeFilter, setRegimeFilter] = useState<'TUTTI' | 'ACC' | 'NON_ACC'>('TUTTI');
   const [expandedDrug, setExpandedDrug] = useState<string | null>(null);
 
-  // Calcolo dose e frequenze (Dibase 1/2/4, Insulina, Clexane, Gocce, ecc.)
+  // Trova i pezzi per scatola da medications
+  const getPackSize = (nomePrescrizione: string, unita: string) => {
+    if (unita === 'fl' || unita === 'confez') return 1;
+    if (unita === 'penne') return 5; // Insulina: scatola da 5 penne
+
+    const lower = nomePrescrizione.toLowerCase();
+    const medTrovato = medications.find(m => {
+      const pa = (m.principio_attivo || '').toLowerCase();
+      const nc = (m.nome_commerciale || '').toLowerCase();
+      return (pa && lower.includes(pa)) || (nc && lower.includes(nc));
+    });
+
+    if (medTrovato && Number(medTrovato.pezzi_confezione) > 0) {
+      return Number(medTrovato.pezzi_confezione);
+    }
+    // Default per compresse se non specificato
+    return 30;
+  };
+
   const calcolaDoseFarmaco = (item: any) => {
     const nome = (item.n || '').trim();
     const nomeUpper = nome.toUpperCase();
     const qNum = Number(item.q) || 1;
     const fr = (item.fr || '').toLowerCase();
 
-    // 1. Esclusione Fortimel / Nutrizione Enterale
     if (nomeUpper.includes('FORTIMEL') || nomeUpper.includes('ENTERALE')) return null;
 
-    // 2. Insuline (Rapida ai pasti, Lenta la sera)
     if (/insulina|lantus|novorapid|humalog|toujeo|tresiba|abasaglar|fiasp|apidra|levemir|solostar|flexpen|kwikpen/i.test(nome)) {
       const uiGiorno = qNum > 0 ? qNum : 10;
       const uiMese = uiGiorno * 31;
@@ -44,7 +60,6 @@ export default function FabbisognoTerapiePage({ onBack }: FabbisognoTerapiePageP
       return { quantita_31gg: penne, unita: 'penne' };
     }
 
-    // 3. Dibase e Vitamina D (Settimanale, Quindicinale, Mensile, Gocce)
     if (/dibase|colecalciferolo|vitamina\s*d/i.test(nome)) {
       if (/gtt|gocce/i.test(nome)) return { quantita_31gg: 1, unita: 'fl' };
       if (/settiman|1\s*v.*sett|ogni\s*7/i.test(nome) || fr === 's1') {
@@ -59,22 +74,18 @@ export default function FabbisognoTerapiePage({ onBack }: FabbisognoTerapiePageP
       return { quantita_31gg: 1, unita: 'fl' };
     }
 
-    // 4. Clexane ed Eparine (siringhe sottocute)
     if (/clexane|enoxaparina|seledie|fraxiparina|innohep/i.test(nome)) {
       return { quantita_31gg: qNum * 31, unita: 'fiale' };
     }
 
-    // 5. Flaconi multidose, gocce, puff, colliri, spray
     if (/gtt|gocce|puff|spray|inalat|collir|sciropp/i.test(nome)) {
       return { quantita_31gg: 1, unita: 'confez' };
     }
 
-    // 6. Terapie fisse mensili
     if (fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome)) {
       return { quantita_31gg: 1, unita: 'pz' };
     }
 
-    // 7. Compresse ordinarie
     return { quantita_31gg: qNum * 31, unita: 'cp' };
   };
 
@@ -86,7 +97,7 @@ export default function FabbisognoTerapiePage({ onBack }: FabbisognoTerapiePageP
       const res = await caricaStatoTerapie();
 
       if (!res.success) {
-        setErrorMsg("Impossibile caricare i dati da Appwrite: " + (res.error || 'Errore sconosciuto'));
+        setErrorMsg("Impossibile caricare i dati: " + (res.error || 'Errore sconosciuto'));
         setLoading(false);
         return;
       }
@@ -125,20 +136,21 @@ export default function FabbisognoTerapiePage({ onBack }: FabbisognoTerapiePageP
 
         cercaOspitiProfondo(rawData);
 
-        // Stampa di controllo per verificare la proprietà del Piano in console
-        if (ospitiTrovati.length > 0) {
-          console.log("Dati primo ospite (per piano e dettagli):", ospitiTrovati[0].data);
-        }
-
         ospitiTrovati.forEach(({ key, data: val }) => {
-          const ospiteIndex = key.split('|')[0] || key;
-          const anonOspiteId = `Ospite ${ospiteIndex}`;
+          // Prefisso chiave: 0| = PT, 1| = 1, 2| = 2, 3| = 3
+          const pianoRaw = String(key.split('|')[0] || '').trim();
+          let pianoCodice = 'PL';
+          if (pianoRaw === '0') pianoCodice = 'PT';
+          else if (pianoRaw === '1') pianoCodice = '1';
+          else if (pianoRaw === '2') pianoCodice = '2';
+          else if (pianoRaw === '3') pianoCodice = '3';
 
-          // Distinzione ACC vs NON ACC dal campo 'acc'
+          const anonOspiteId = `Ospite (${pianoCodice})`;
+
           const rawAcc = String(val.acc || val.a || '').trim().toUpperCase();
           const regimeOspite = (rawAcc === 'SI' || rawAcc === 'SÌ' || rawAcc === 'ACC') ? 'ACC' : 'NON_ACC';
 
-          // 1. Terapie Orali fisse (Ore 8, 12, 18, 20)
+          // Terapie Orali fisse
           const terapieF = val.grid.f || [];
           terapieF.forEach((item: any) => {
             if (item.k === 'd' && item.n && item.n.trim()) {
@@ -150,12 +162,13 @@ export default function FabbisognoTerapiePage({ onBack }: FabbisognoTerapiePageP
                 quantita_31gg: resDose.quantita_31gg,
                 unita: resDose.unita,
                 regime: regimeOspite,
+                piano: pianoCodice,
                 ospite_id: anonOspiteId
               });
             }
           });
 
-          // 2. Altre vie (Cerotti, SC, IM, EV) - Escluso categoricamente S.O.
+          // Altre vie (Escluso S.O.)
           const terapieR = val.grid.r || [];
           let isSezioneSO = false;
 
@@ -175,6 +188,7 @@ export default function FabbisognoTerapiePage({ onBack }: FabbisognoTerapiePageP
                 quantita_31gg: resDose.quantita_31gg,
                 unita: resDose.unita,
                 regime: regimeOspite,
+                piano: pianoCodice,
                 ospite_id: anonOspiteId
               });
             }
@@ -186,20 +200,18 @@ export default function FabbisognoTerapiePage({ onBack }: FabbisognoTerapiePageP
       setRisultati(fabbisognoCalcolato);
 
     } catch (err: any) {
-      setErrorMsg("Errore durante l'elaborazione: " + (err.message || 'Errore imprevisto'));
+      setErrorMsg("Errore elaborazione: " + (err.message || 'Errore imprevisto'));
     } finally {
       setLoading(false);
     }
   };
 
-  // Caricamento automatico all'apertura della pagina
   useEffect(() => {
     eseguiSincronizzazione();
   }, []);
 
   const listaCompleta = risultati ? Object.values(risultati) : [];
 
-  // Filtro ricerca e regime
   const listaFiltrata = listaCompleta.filter(item => {
     const matchQuery = item.principioAttivo.toLowerCase().includes(searchQuery.toLowerCase());
     if (!matchQuery) return false;
@@ -209,19 +221,14 @@ export default function FabbisognoTerapiePage({ onBack }: FabbisognoTerapiePageP
     return true;
   });
 
-  // Statistiche riassuntive
-  const totalePezzi = listaCompleta.reduce((acc, curr) => acc + (curr.fabbisognoTotale || 0), 0);
-  const totaleACC = listaCompleta.reduce((acc, curr) => acc + (curr.fabbisognoACC || 0), 0);
-  const totaleNonACC = listaCompleta.reduce((acc, curr) => acc + (curr.fabbisognoNonACC || 0), 0);
-
   return (
     <div className="fixed inset-0 z-50 bg-slate-50 overflow-y-auto">
-      {/* Floating Back Button fisso in alto a sinistra */}
+      {/* Floating Back Button fisso in alto */}
       <div className="sticky top-4 left-4 z-50 px-4 pt-3 pb-1">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-white/95 hover:bg-slate-100 text-slate-800 text-xs font-bold rounded-full shadow-md border border-slate-200 backdrop-blur transition-all active:scale-95 hover:shadow-lg"
+          className="inline-flex items-center gap-2 px-4 py-2 bg-white/95 hover:bg-slate-100 text-slate-800 text-xs font-bold rounded-full shadow-md border border-slate-200 backdrop-blur transition-all active:scale-95"
         >
           <ArrowLeft className="h-4 w-4 text-teal-600" />
           <span>Torna agli Ordini</span>
@@ -229,21 +236,22 @@ export default function FabbisognoTerapiePage({ onBack }: FabbisognoTerapiePageP
       </div>
 
       <div className="max-w-7xl mx-auto px-4 pb-12 pt-2 space-y-6">
-        {/* Intestazione Pagina */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <span className="p-2 bg-teal-50 text-teal-700 rounded-xl">
-                <Pill className="h-6 w-6" />
-              </span>
-              <div>
-                <h1 className="text-xl font-extrabold text-slate-900 tracking-tight">
-                  Fabbisogno Mensile Terapie (31 Giorni)
-                </h1>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Calcolo clinico continuo sincronizzato dal Foglio Terapie di Reparto
-                </p>
-              </div>
+        {/* Intestazione */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+          <div className="flex items-center gap-3">
+            <span className="p-3 bg-teal-600 text-white rounded-2xl shadow-sm">
+              <Pill className="h-6 w-6" />
+            </span>
+            <div>
+              <h1 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+                <span>Fabbisogno Terapie Diviso per Piano (31 Giorni)</span>
+                <span className="text-[11px] bg-teal-100 text-teal-800 font-extrabold px-2.5 py-0.5 rounded-full">
+                  Conteggio in Scatole
+                </span>
+              </h1>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Consumi calcolati a scatole per i ripiani dell'Armadio Farmacia (PT, 1, 2, 3, PL).
+              </p>
             </div>
           </div>
 
@@ -251,14 +259,13 @@ export default function FabbisognoTerapiePage({ onBack }: FabbisognoTerapiePageP
             type="button"
             onClick={eseguiSincronizzazione}
             disabled={loading}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-sm transition-all"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-sm transition-all"
           >
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            {loading ? 'Aggiornamento in corso...' : 'Ricarica da Foglio Terapie'}
+            {loading ? 'Elaborazione in corso...' : 'Ricarica da Foglio Terapie'}
           </button>
         </div>
 
-        {/* Messaggio di Errore se presente */}
         {errorMsg && (
           <div className="flex items-center gap-3 p-4 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs">
             <AlertCircle className="h-5 w-5 text-red-500 shrink-0" />
@@ -266,62 +273,15 @@ export default function FabbisognoTerapiePage({ onBack }: FabbisognoTerapiePageP
           </div>
         )}
 
-        {/* Cruscotto Statistiche */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-sm">
-            <div className="flex items-center justify-between text-slate-500 text-xs font-medium">
-              <span>Principi Attivi</span>
-              <Pill className="h-4 w-4 text-teal-600" />
-            </div>
-            <div className="text-2xl font-black text-slate-900 mt-2">
-              {listaCompleta.length}
-            </div>
-            <span className="text-[11px] text-slate-400">Prescrizioni continuative</span>
-          </div>
-
-          <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-sm">
-            <div className="flex items-center justify-between text-slate-500 text-xs font-medium">
-              <span>Fabbisogno Totale</span>
-              <Sparkles className="h-4 w-4 text-emerald-600" />
-            </div>
-            <div className="text-2xl font-black text-emerald-700 mt-2">
-              {totalePezzi}
-            </div>
-            <span className="text-[11px] text-slate-400">Pezzi / dosi a 31 giorni</span>
-          </div>
-
-          <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-sm">
-            <div className="flex items-center justify-between text-slate-500 text-xs font-medium">
-              <span>Quota Accreditati</span>
-              <ShieldCheck className="h-4 w-4 text-blue-600" />
-            </div>
-            <div className="text-2xl font-black text-blue-700 mt-2">
-              {totaleACC}
-            </div>
-            <span className="text-[11px] text-blue-500 font-medium">Alimenta Targ. ACC</span>
-          </div>
-
-          <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-sm">
-            <div className="flex items-center justify-between text-slate-500 text-xs font-medium">
-              <span>Quota Non Accreditati</span>
-              <Users className="h-4 w-4 text-amber-600" />
-            </div>
-            <div className="text-2xl font-black text-amber-700 mt-2">
-              {totaleNonACC}
-            </div>
-            <span className="text-[11px] text-amber-500 font-medium">Alimenta Targ. NON ACC</span>
-          </div>
-        </div>
-
         {/* Barra Ricerca e Filtri */}
-        <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="relative w-full sm:w-80">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cerca farmaco o principio attivo..."
+              placeholder="Cerca farmaco..."
               className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
             />
           </div>
@@ -345,69 +305,101 @@ export default function FabbisognoTerapiePage({ onBack }: FabbisognoTerapiePageP
           </div>
         </div>
 
-        {/* Tabella Fabbisogno a Schermo Intero */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        {/* Tabella con le stesse colonne dell'Armadio Farmacia */}
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left border-collapse">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 font-bold text-slate-700">
                   <th className="px-4 py-3">Principio Attivo / Farmaco</th>
-                  <th className="px-4 py-3 text-center text-teal-800">Fabbisogno Totale (31 GG)</th>
-                  <th className="px-4 py-3 text-center text-blue-700">Quota ACC</th>
-                  <th className="px-4 py-3 text-center text-amber-700">Quota NON ACC</th>
-                  <th className="px-4 py-3 text-center">Ospiti Trattati</th>
-                  <th className="px-4 py-3 text-center">Dettaglio</th>
+                  <th className="px-2 py-3 text-center text-slate-400">Pz/Scat.</th>
+                  <th className="px-3 py-3 text-center bg-slate-100/60 font-black text-slate-800">PT</th>
+                  <th className="px-3 py-3 text-center bg-slate-100/60 font-black text-slate-800">1</th>
+                  <th className="px-3 py-3 text-center bg-slate-100/60 font-black text-slate-800">2</th>
+                  <th className="px-3 py-3 text-center bg-slate-100/60 font-black text-slate-800">3</th>
+                  <th className="px-3 py-3 text-center bg-slate-100/60 font-black text-slate-800">PL</th>
+                  <th className="px-4 py-3 text-center text-teal-800 font-black bg-teal-50/60">TOT Scatole</th>
+                  <th className="px-3 py-3 text-center text-blue-700 font-bold">Scat. ACC</th>
+                  <th className="px-3 py-3 text-center text-amber-700 font-bold">Scat. NON ACC</th>
+                  <th className="px-3 py-3 text-center">Dettaglio</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {listaFiltrata.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-slate-400 italic">
-                      {loading ? 'Lettura terapie in corso...' : 'Nessun farmaco trovato per i filtri selezionati.'}
+                    <td colSpan={11} className="px-4 py-8 text-center text-slate-400 italic">
+                      {loading ? 'Calcolo scorte per piano in corso...' : 'Nessun farmaco trovato.'}
                     </td>
                   </tr>
                 ) : (
                   listaFiltrata.map((item, index) => {
                     const isExpanded = expandedDrug === item.principioAttivo;
+                    const packSize = getPackSize(item.principioAttivo, item.unita);
+
+                    // Calcolo Scatole per ogni singolo piano
+                    const scPT = Math.ceil((item.piani?.PT || 0) / packSize);
+                    const sc1 = Math.ceil((item.piani?.['1'] || 0) / packSize);
+                    const sc2 = Math.ceil((item.piani?.['2'] || 0) / packSize);
+                    const sc3 = Math.ceil((item.piani?.['3'] || 0) / packSize);
+                    const scPL = Math.ceil((item.piani?.PL || 0) / packSize);
+
+                    const scTot = Math.ceil((item.fabbisognoTotale || 0) / packSize);
+                    const scACC = Math.ceil((item.fabbisognoACC || 0) / packSize);
+                    const scNonACC = Math.ceil((item.fabbisognoNonACC || 0) / packSize);
+
                     return (
                       <React.Fragment key={index}>
                         <tr className="hover:bg-slate-50/80 transition-colors">
                           <td className="px-4 py-3 font-semibold text-slate-900">
                             {item.principioAttivo}
                           </td>
-                          <td className="px-4 py-3 text-center font-black text-teal-700">
-                            {item.fabbisognoTotale} {item.unita || 'pz'}
+                          <td className="px-2 py-3 text-center text-slate-400 font-mono">
+                            {packSize}
                           </td>
-                          <td className="px-4 py-3 text-center font-bold text-blue-700">
-                            {item.fabbisognoACC || 0}
+                          <td className={`px-3 py-3 text-center font-bold ${scPT > 0 ? 'text-slate-900 bg-slate-50' : 'text-slate-300'}`}>
+                            {scPT > 0 ? `${scPT} sc` : '—'}
                           </td>
-                          <td className="px-4 py-3 text-center font-bold text-amber-700">
-                            {item.fabbisognoNonACC || 0}
+                          <td className={`px-3 py-3 text-center font-bold ${sc1 > 0 ? 'text-slate-900 bg-slate-50' : 'text-slate-300'}`}>
+                            {sc1 > 0 ? `${sc1} sc` : '—'}
                           </td>
-                          <td className="px-4 py-3 text-center font-medium text-slate-600">
-                            {item.dettaglioOspiti?.length || 0} ospiti
+                          <td className={`px-3 py-3 text-center font-bold ${sc2 > 0 ? 'text-slate-900 bg-slate-50' : 'text-slate-300'}`}>
+                            {sc2 > 0 ? `${sc2} sc` : '—'}
                           </td>
-                          <td className="px-4 py-3 text-center">
+                          <td className={`px-3 py-3 text-center font-bold ${sc3 > 0 ? 'text-slate-900 bg-slate-50' : 'text-slate-300'}`}>
+                            {sc3 > 0 ? `${sc3} sc` : '—'}
+                          </td>
+                          <td className={`px-3 py-3 text-center font-bold ${scPL > 0 ? 'text-slate-900 bg-slate-50' : 'text-slate-300'}`}>
+                            {scPL > 0 ? `${scPL} sc` : '—'}
+                          </td>
+                          <td className="px-4 py-3 text-center font-black text-teal-700 bg-teal-50/60 text-sm">
+                            {scTot} sc
+                          </td>
+                          <td className="px-3 py-3 text-center font-bold text-blue-700">
+                            {scACC > 0 ? `${scACC} sc` : '0'}
+                          </td>
+                          <td className="px-3 py-3 text-center font-bold text-amber-700">
+                            {scNonACC > 0 ? `${scNonACC} sc` : '0'}
+                          </td>
+                          <td className="px-3 py-3 text-center">
                             <button
                               type="button"
                               onClick={() => setExpandedDrug(isExpanded ? null : item.principioAttivo)}
                               className="inline-flex items-center gap-1 text-[11px] text-teal-700 font-semibold hover:underline"
                             >
                               {isExpanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-                              <span>{isExpanded ? 'Chiudi' : 'Vedi Ospiti'}</span>
+                              <span>{isExpanded ? 'Chiudi' : 'Ospiti'}</span>
                             </button>
                           </td>
                         </tr>
 
-                        {/* Riga espandibile con dettaglio per singolo ospite */}
                         {isExpanded && (
                           <tr className="bg-slate-50/70 border-b border-slate-200">
-                            <td colSpan={6} className="px-6 py-3">
+                            <td colSpan={11} className="px-6 py-3">
                               <div className="space-y-1.5">
                                 <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider">
-                                  Dettaglio Prescrizioni Ospiti:
+                                  Dettaglio Ospiti e Piano:
                                 </span>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 pt-1">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 pt-1">
                                   {item.dettaglioOspiti.map((osp: any, i: number) => (
                                     <div key={i} className="flex items-center justify-between p-2 bg-white rounded-lg border border-slate-200 text-xs">
                                       <span className="font-semibold text-slate-700">{osp.ospiteId}</span>
