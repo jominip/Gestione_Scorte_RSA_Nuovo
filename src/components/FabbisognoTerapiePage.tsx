@@ -26,12 +26,15 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
   const [regimeFilter, setRegimeFilter] = useState<'TUTTI' | 'ACC' | 'NON_ACC'>('TUTTI');
   const [expandedDrug, setExpandedDrug] = useState<string | null>(null);
 
-  // Trova i pezzi per scatola da medications
+// Trova i pezzi per scatola da medications
   const getPackSize = (nomePrescrizione: string, unita: string) => {
     if (unita === 'fl' || unita === 'confez') return 1;
     if (unita === 'penne') return 5; // Insulina: scatola da 5 penne
 
     const lower = nomePrescrizione.toLowerCase();
+    if (/clexane|enoxaparina/i.test(lower)) return 6; // Clexane: scatola da 6 siringhe preriempite
+    if (/dobetin|cianocobalamina|b12/i.test(lower)) return 5; // Dobetin: scatola da 5 fiale
+    if (unita === 'fiale') return 5; // Default fiale se non specificato
     const medTrovato = medications.find(m => {
       const pa = (m.principio_attivo || '').toLowerCase();
       const nc = (m.nome_commerciale || '').toLowerCase();
