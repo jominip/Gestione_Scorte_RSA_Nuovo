@@ -231,6 +231,8 @@ const vociFabbisogno = Object.entries(fabbisogno);
   };
 
   medications.forEach(med => {
+    if (med.category && med.category !== 'farmaco') return;
+
     const pa = formattaNomeStandard(med.active_ingredient || '');
     const ncRaw = med.commercial_name && med.commercial_name !== '—' ? med.commercial_name : '';
     const nc = formattaNomeStandard(ncRaw);
