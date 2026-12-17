@@ -244,6 +244,51 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
     return true;
   });
 
+  // Classificazione in gruppi dell'Armadio Farmacia
+  const getCategoriaFarmaco = (item: any) => {
+    const nome = (item.principioAttivo || '').toUpperCase();
+    const unita = (item.unita || '').toLowerCase();
+
+    if (nome.includes('BUST') || nome.includes('SACHET') || nome.includes('POLV')) {
+      return { id: 'BUSTINE', label: 'Bustine & Polveri', icon: '📦', ordine: 3 };
+    }
+    if (nome.includes('GTT') || nome.includes('GOCCE') || nome.includes('SCIR') || nome.includes('SOLUZIONE')) {
+      return { id: 'GOCCE', label: 'Gocce & Sciroppi', icon: '💧', ordine: 2 };
+    }
+    if (
+      nome.includes('FIALA') || nome.includes('FIALE') || 
+      nome.includes('FL') || unita === 'fiale' || unita === 'penne' || unita === 'fl' ||
+      /INSULINA|CLEXANE|ENOXAPARINA|SOLOSTAR|TRESIBA|LANTUS|HUMALOG|NOVORAPID/i.test(nome)
+    ) {
+      return { id: 'INIETTABILI', label: 'Fiale, Flaconi & Insuline', icon: '💉', ordine: 4 };
+    }
+    if (nome.includes('CP') || nome.includes('CPR') || nome.includes('CPS') || nome.includes('CAPS') || unita === 'cp') {
+      return { id: 'COMPRESSE', label: 'Compresse & Capsule', icon: '💊', ordine: 1 };
+    }
+    return { id: 'ALTRO', label: 'Altro (Cerotti, Inalatori, Presidi)', icon: '🩹', ordine: 5 };
+  };
+
+  // Raggruppamento e ordinamento alfabetico A-Z
+  const gruppiFarmaci = React.useMemo(() => {
+    const map = new Map<string, { id: string; label: string; icon: string; ordine: number; items: any[] }>();
+
+    listaFiltrata.forEach(item => {
+      const cat = getCategoriaFarmaco(item);
+      if (!map.has(cat.id)) {
+        map.set(cat.id, { ...cat, items: [] });
+      }
+      map.get(cat.id)!.items.push(item);
+    });
+
+    // Ordine Alfabetico A-Z all'interno di ogni categoria
+    map.forEach(gruppo => {
+      gruppo.items.sort((a, b) => (a.principioAttivo || '').localeCompare(b.principioAttivo || '', 'it', { sensitivity: 'base' }));
+    });
+
+    // Ordina i gruppi (Compresse -> Gocce -> Bustine -> Iniezioni -> Altro)
+    return Array.from(map.values()).sort((a, b) => a.ordine - b.ordine);
+  }, [listaFiltrata]);
+
   return (
     <div className="fixed inset-0 z-50 bg-slate-50 overflow-y-auto">
       {/* Floating Back Button fisso in alto */}
