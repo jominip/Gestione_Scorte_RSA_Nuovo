@@ -18,6 +18,8 @@ export function formattaNomeStandard(nome) {
   f = f.replace(/\bGOCCE\b/g, 'GTT');
   f = f.replace(/\bFLACONI\b|\bFLACONE\b/g, 'FL');
   f = f.replace(/\bFIALE\b|\bFIALA\b/g, 'F');
+  f = f.replace(/\bCEROTTI\b|\bCEROTTO\b/g, 'CER');
+  f = f.replace(/\bCER\.\b/g, 'CER');
 
   // Unità combinate con UI (es. 100 UI/ML -> 100u.i./ml)
   f = f.replace(/(\d+(?:[.,+]\d+)*)\s*(?:U\.?I\.?|UI)\s*\/\s*(ML)\b/gi, '$1u.i./ml');
