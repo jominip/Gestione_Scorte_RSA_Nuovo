@@ -1551,6 +1551,23 @@ const handleMoveToNonInUso = async () => {
                 Segna In Ordine ({selectedIds.length})
               </button>
             )}
+            {category === 'farmaco' && (
+              <button
+                type="button"
+                onClick={() => setShowDettaglioModal(true)}
+                className="btn-secondary text-xs py-1.5 px-3 bg-teal-50 border-teal-300 text-teal-800 hover:bg-teal-100 flex items-center gap-1.5 font-bold"
+                title="Apri il piano di distribuzione tra i piani PT, 1, 2, 3 e Magazzino PL"
+              >
+                <Pill className="h-3.5 w-3.5 text-teal-600" />
+                <span>Distribuzione Piani</span>
+                {avvisiCritici.length > 0 && (
+                  <span className="bg-amber-500 text-white text-[10px] px-1.5 py-0.2 rounded-full font-extrabold">
+                    {avvisiCritici.length}
+                  </span>
+                )}
+              </button>
+            )}
+
             {selectedIds.length > 0 ? (
               <button onClick={handleExportSelected} className="btn-primary text-xs py-1.5 px-3">
                 <Download className="h-3.5 w-3.5" />
