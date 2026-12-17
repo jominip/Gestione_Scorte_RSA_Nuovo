@@ -112,10 +112,19 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
       return { quantita_31gg: 4, unita: 'fiale' };
     }
 
-    if (/clexane|enoxaparina|seledie|fraxiparina|innohep/i.test(nome)) {
+if (/clexane|enoxaparina|seledie|fraxiparina|innohep/i.test(nome)) {
       // In RSA l'eparina è 1 fiala/die (max 2). Se qNum > 2 è un refuso di inserimento nel foglio terapie
       const fialeGiorno = (qNum > 2) ? 1 : (qNum || 1);
       return { quantita_31gg: fialeGiorno * 31, unita: 'fiale' };
+    }
+
+    // Cerotti transdermici
+    if (/cerott|cer\b|transderm/i.test(nome)) {
+      if (isSettimanale) return { quantita_31gg: 4, unita: 'cer' };
+      if (/72\s*h|3\s*giorn|ogni\s*3/i.test(nome) || fr === 'm10' || fr === 't3') {
+        return { quantita_31gg: 10, unita: 'cer' }; // Cambio ogni 72h = 10 cerotti al mese
+      }
+      return { quantita_31gg: qNum * 31, unita: 'cer' };
     }
 
     if (/gtt|gocce|puff|spray|inalat|collir|sciropp/i.test(nome)) {
