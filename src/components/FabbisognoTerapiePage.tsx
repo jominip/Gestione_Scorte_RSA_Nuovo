@@ -432,7 +432,7 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
                                         }`}>
                                           {osp.regime}
                                         </span>
-                                        <span className="font-black text-slate-900">{osp.quantita31GG} {item.unita || 'pz'}</span>
+                                        <span className="font-black text-slate-900">{osp.quantita31GG} {(item.unita || 'PZ').toUpperCase()}</span>
                                       </div>
                                     </div>
                                   ))}
