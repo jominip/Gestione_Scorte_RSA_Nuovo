@@ -19,14 +19,20 @@ export function formattaNomeStandard(nome) {
   f = f.replace(/\bFLACONI\b|\bFLACONE\b/g, 'FL');
   f = f.replace(/\bFIALE\b|\bFIALA\b/g, 'F');
 
+  // Unità combinate con UI (es. 100 UI/ML -> 100u.i./ml)
+  f = f.replace(/(\d+(?:[.,+]\d+)*)\s*(?:U\.?I\.?|UI)\s*\/\s*(ML)\b/gi, '$1u.i./ml');
+
   // Unità combinate in minuscolo (es. 0,75mg/ml)
-  f = f.replace(/(\d+(?:[.,+]\d+)*)\s*(MG\/ML|MCG\/ML)\b/g, (_, n, u) => `${n}${u.toLowerCase()}`);
+  f = f.replace(/(\d+(?:[.,+]\d+)*)\s*(MG\/ML|MCG\/ML)\b/gi, (_, n, u) => `${n}${u.toLowerCase()}`);
 
   // Unità standard in minuscolo con gestione composti (es. 20+12,5mg, 40mg, 300mg, 1g)
-  f = f.replace(/(\d+(?:[.,+]\d+)*)\s*(MG|ML|MCG|G)\b/g, (_, n, u) => `${n}${u.toLowerCase()}`);
+  f = f.replace(/(\d+(?:[.,+]\d+)*)\s*(MG|ML|MCG|G)\b/gi, (_, n, u) => `${n}${u.toLowerCase()}`);
 
-  // Unità Internazionali in minuscolo (es. 50000u.i.)
-  f = f.replace(/(\d+(?:[.,+]\d+)*)\s*(?:U\.?I\.?|UI)\b/g, '$1u.i.');
+  // Unità Internazionali in minuscolo (es. 4000 UI, 25.000 U.I., 50000UI.)
+  f = f.replace(/(\d+(?:[.,+]\d+)*)\s*(?:U\.I\.|U\.I|UI\.|UI)\b/gi, '$1u.i.');
+
+  // Pulizia di sicurezza: elimina qualsiasi doppio punto residuo (.. -> .)
+  f = f.replace(/\.{2,}/g, '.');
 
   return f;
 }
