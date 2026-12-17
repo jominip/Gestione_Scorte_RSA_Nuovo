@@ -482,7 +482,7 @@ export default function InventoryTab({
           };
         });
 
-        const resDistribuzione = calcolaDistribuzionePiani(medications, consumiPerPiano);
+        const resDistribuzione = calcolaDistribuzionePianiCompleta(medications, res.data);
         const tuttiGliAvvisi = [...resDistribuzione.avvisiQuindicinali, ...resDistribuzione.avvisiMensili];
 
         if (isMounted) {
