@@ -1,9 +1,20 @@
 // src/lib/mediciBaseExcel.js
-import XLSX from 'xlsx-js-style';
 
 /**
- * Genera e scarica un file Excel per un Medico di Base specifico.
- * Struttura identica alla richiesta (Colonna A per etichette/farmaci, Colonna B per valori/scatole).
+ * Escapa i caratteri speciali per garantire un XML di Excel valido al 100%.
+ */
+function escapeXml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+/**
+ * Genera e scarica un file Excel multi-foglio per un Medico di Base specifico
+ * con stili nativi (grassetto, sfondo grigio riga 5, bordi neri e centrature).
  */
 export function esportaExcelMedico(medicoObj, onError) {
   if (!medicoObj || !medicoObj.pazienti || medicoObj.pazienti.length === 0) {
@@ -13,111 +24,149 @@ export function esportaExcelMedico(medicoObj, onError) {
     return;
   }
 
-  const workbook = XLSX.utils.book_new();
+  const usedSheetNames = new Set();
+  let worksheetsXml = '';
 
   medicoObj.pazienti.forEach((paziente, index) => {
-    // Struttura righe:
-    // Riga 1: Cognome e nome | [Nome Paziente]
-    // Riga 2: Codice fiscale | [Codice Fiscale]
-    // Riga 3: Codice esenzione | [Codice Esenzione]
-    // Riga 4: (Vuota)
-    // Riga 5: Farmaco | Scatole
-    // Riga 6+: [Nome Farmaco] | [Numero Scatole]
-    const wsData = [
-      ["Cognome e nome", paziente.nome || ""],
-      ["Codice fiscale", paziente.codiceFiscale || ""],
-      ["Codice esenzione", paziente.esenzione || ""],
-      [], // Riga 4 vuota
-      ["Farmaco", "Scatole"] // Riga 5 intestazioni tabella
-    ];
+    // Nome del foglio per paziente (max 31 caratteri, senza caratteri vietati)
+    let baseName = (paziente.nome || `Paziente ${index + 1}`)
+      .replace(/[\/\\?\*\[\]:]/g, '_')
+      .trim()
+      .substring(0, 31);
 
-    // Inserimento farmaci calcolati per il paziente
-    if (paziente.farmaci && paziente.farmaci.length > 0) {
-      paziente.farmaci.forEach(f => {
-        wsData.push([f.farmaco, Number(f.scatole) || 0]);
-      });
-    } else {
-      wsData.push(["Nessun farmaco attivo", 0]);
-    }
-
-    const ws = XLSX.utils.aoa_to_sheet(wsData);
-
-    // Misure esatte delle colonne come da immagine (nessun testo tagliato)
-    ws['!cols'] = [
-      { wch: 38 }, // Colonna A: accoglie etichette e nomi farmaci per intero
-      { wch: 22 }  // Colonna B: proporzionata per anagrafica e colonna Scatole
-    ];
-
-    // Misure altezze righe: righe dati 19pt, riga 4 di stacco 12pt, riga 5 intestazione 22pt
-    const altezzeRighe = [{ hpt: 19 }, { hpt: 19 }, { hpt: 19 }, { hpt: 12 }, { hpt: 22 }];
-    const numFarmaci = (paziente.farmaci && paziente.farmaci.length > 0) ? paziente.farmaci.length : 1;
-    for (let r = 0; r < numFarmaci; r++) {
-      altezzeRighe.push({ hpt: 19 });
-    }
-    ws['!rows'] = altezzeRighe;
-
-    // Stili grafici: bordi sottili neri identici alla tabella di riferimento
-    const borderThin = {
-      top: { style: 'thin', color: { rgb: '000000' } },
-      bottom: { style: 'thin', color: { rgb: '000000' } },
-      left: { style: 'thin', color: { rgb: '000000' } },
-      right: { style: 'thin', color: { rgb: '000000' } }
-    };
-
-    // 1. Grassetto sul nome dell'ospite in B1
-    if (ws['B1']) {
-      ws['B1'].s = { font: { name: 'Calibri', sz: 11, bold: true }, alignment: { vertical: 'center' } };
-    }
-
-    // 2. Intestazione tabella (riga 5): Grassetto + Sfondo Grigio (#D9D9D9) + Bordi
-    if (ws['A5']) {
-      ws['A5'].s = {
-        font: { name: 'Calibri', sz: 11, bold: true },
-        fill: { fgColor: { rgb: 'D9D9D9' } },
-        border: borderThin,
-        alignment: { vertical: 'center' }
-      };
-    }
-    if (ws['B5']) {
-      ws['B5'].s = {
-        font: { name: 'Calibri', sz: 11, bold: true },
-        fill: { fgColor: { rgb: 'D9D9D9' } },
-        border: borderThin,
-        alignment: { horizontal: 'center', vertical: 'center' }
-      };
-    }
-
-    // 3. Tabella dei farmaci (dalla riga 6 in giù): Bordi visibili e colonna Scatole CENTRATA
-    for (let r = 5; r < 5 + numFarmaci; r++) {
-      const cellA = ws[XLSX.utils.encode_cell({ r, c: 0 })];
-      if (cellA) {
-        cellA.s = { font: { name: 'Calibri', sz: 11 }, border: borderThin, alignment: { vertical: 'center' } };
-      }
-      const cellB = ws[XLSX.utils.encode_cell({ r, c: 1 })];
-      if (cellB) {
-        cellB.s = { font: { name: 'Calibri', sz: 11 }, border: borderThin, alignment: { horizontal: 'center', vertical: 'center' } };
-      }
-    }
-
-    // Nome del foglio per paziente (massimo 31 caratteri consentiti da Excel)
-    let nomeFoglio = (paziente.nome || `Paziente ${index + 1}`).substring(0, 31);
-    nomeFoglio = nomeFoglio.replace(/[\/\\?\*\[\]:]/g, '_');
-
-    // Assicuriamoci che ogni foglio abbia un nome unico
-    let sheetNameUnique = nomeFoglio;
+    let sheetName = baseName || `Paziente_${index + 1}`;
     let counter = 1;
-    while (workbook.SheetNames.includes(sheetNameUnique)) {
-      sheetNameUnique = `${nomeFoglio.substring(0, 27)}_${counter}`;
+    while (usedSheetNames.has(sheetName)) {
+      sheetName = `${baseName.substring(0, 27)}_${counter}`;
       counter++;
     }
+    usedSheetNames.add(sheetName);
 
-    XLSX.utils.book_append_sheet(workbook, ws, sheetNameUnique);
+    const nomePaziente = escapeXml((paziente.nome || '').trim());
+    const codiceFiscale = escapeXml((paziente.codiceFiscale || '').trim());
+    const esenzione = escapeXml((paziente.esenzione || '').trim());
+
+    let farmaciRowsXml = '';
+    if (paziente.farmaci && paziente.farmaci.length > 0) {
+      paziente.farmaci.forEach(f => {
+        const nomeFarmaco = escapeXml(f.farmaco || '');
+        const scatole = Number(f.scatole) || 0;
+        farmaciRowsXml += `
+      <Row ss:Height="19">
+        <Cell ss:StyleID="DataLeft"><Data ss:Type="String">${nomeFarmaco}</Data></Cell>
+        <Cell ss:StyleID="DataCenter"><Data ss:Type="Number">${scatole}</Data></Cell>
+      </Row>`;
+      });
+    } else {
+      farmaciRowsXml += `
+      <Row ss:Height="19">
+        <Cell ss:StyleID="DataLeft"><Data ss:Type="String">Nessun farmaco attivo</Data></Cell>
+        <Cell ss:StyleID="DataCenter"><Data ss:Type="Number">0</Data></Cell>
+      </Row>`;
+    }
+
+    worksheetsXml += `
+  <Worksheet ss:Name="${escapeXml(sheetName)}">
+    <Table>
+      <Column ss:Width="215"/>
+      <Column ss:Width="140"/>
+      <Row ss:Height="19">
+        <Cell ss:StyleID="BoldLabel"><Data ss:Type="String">Cognome e nome</Data></Cell>
+        <Cell ss:StyleID="BoldLabel"><Data ss:Type="String">${nomePaziente}</Data></Cell>
+      </Row>
+      <Row ss:Height="19">
+        <Cell ss:StyleID="BoldLabel"><Data ss:Type="String">Codice fiscale</Data></Cell>
+        <Cell ss:StyleID="NormalText"><Data ss:Type="String">${codiceFiscale}</Data></Cell>
+      </Row>
+      <Row ss:Height="19">
+        <Cell ss:StyleID="BoldLabel"><Data ss:Type="String">Codice esenzione</Data></Cell>
+        <Cell ss:StyleID="NormalText"><Data ss:Type="String">${esenzione}</Data></Cell>
+      </Row>
+      <Row ss:Height="12">
+        <Cell><Data ss:Type="String"></Data></Cell>
+      </Row>
+      <Row ss:Height="22">
+        <Cell ss:StyleID="HeaderLeft"><Data ss:Type="String">Farmaco</Data></Cell>
+        <Cell ss:StyleID="HeaderCenter"><Data ss:Type="String">Scatole</Data></Cell>
+      </Row>${farmaciRowsXml}
+    </Table>
+  </Worksheet>`;
   });
 
-  // Nome del file Excel con il nome del Medico
-  const nomeMedicoPulito = (medicoObj.medico || "Medico").replace(/[\/\\?\*\[\]:]/g, '_');
-  const fileName = `Ricette_${nomeMedicoPulito}.xlsx`;
+  const fullXml = `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+  xmlns:o="urn:schemas-microsoft-com:office:office"
+  xmlns:x="urn:schemas-microsoft-com:office:excel"
+  xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+  <Styles>
+    <Style ss:ID="Default" ss:Name="Normal">
+      <Alignment ss:Vertical="Center"/>
+      <Font ss:FontName="Calibri" ss:Size="11"/>
+    </Style>
+    <Style ss:ID="BoldLabel">
+      <Alignment ss:Vertical="Center"/>
+      <Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1"/>
+    </Style>
+    <Style ss:ID="NormalText">
+      <Alignment ss:Vertical="Center"/>
+      <Font ss:FontName="Calibri" ss:Size="11"/>
+    </Style>
+    <Style ss:ID="HeaderLeft">
+      <Alignment ss:Horizontal="Left" ss:Vertical="Center"/>
+      <Borders>
+        <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/>
+        <Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/>
+        <Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/>
+        <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/>
+      </Borders>
+      <Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1"/>
+      <Interior ss:Color="#D9D9D9" ss:Pattern="Solid"/>
+    </Style>
+    <Style ss:ID="HeaderCenter">
+      <Alignment ss:Horizontal="Center" ss:Vertical="Center"/>
+      <Borders>
+        <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/>
+        <Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/>
+        <Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/>
+        <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/>
+      </Borders>
+      <Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1"/>
+      <Interior ss:Color="#D9D9D9" ss:Pattern="Solid"/>
+    </Style>
+    <Style ss:ID="DataLeft">
+      <Alignment ss:Horizontal="Left" ss:Vertical="Center"/>
+      <Borders>
+        <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/>
+        <Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/>
+        <Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/>
+        <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/>
+      </Borders>
+      <Font ss:FontName="Calibri" ss:Size="11"/>
+    </Style>
+    <Style ss:ID="DataCenter">
+      <Alignment ss:Horizontal="Center" ss:Vertical="Center"/>
+      <Borders>
+        <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1"/>
+        <Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1"/>
+        <Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1"/>
+        <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1"/>
+      </Borders>
+      <Font ss:FontName="Calibri" ss:Size="11"/>
+    </Style>
+  </Styles>${worksheetsXml}
+</Workbook>`;
 
-  // Download del file Excel
-  XLSX.writeFile(workbook, fileName);
+  const nomeMedicoPulito = (medicoObj.medico || 'Medico').replace(/[\/\\?\*\[\]:]/g, '_');
+  const fileName = `Ricette_${nomeMedicoPulito}.xls`;
+
+  const blob = new Blob([fullXml], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 }
