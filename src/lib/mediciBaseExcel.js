@@ -1,5 +1,5 @@
 // src/lib/mediciBaseExcel.js
-import * as XLSX from 'xlsx';
+import XLSX from 'xlsx-js-style';
 
 /**
  * Genera e scarica un file Excel per un Medico di Base specifico.
@@ -55,6 +55,49 @@ export function esportaExcelMedico(medicoObj, onError) {
       altezzeRighe.push({ hpt: 19 });
     }
     ws['!rows'] = altezzeRighe;
+
+    // Stili grafici: bordi sottili neri identici alla tabella di riferimento
+    const borderThin = {
+      top: { style: 'thin', color: { rgb: '000000' } },
+      bottom: { style: 'thin', color: { rgb: '000000' } },
+      left: { style: 'thin', color: { rgb: '000000' } },
+      right: { style: 'thin', color: { rgb: '000000' } }
+    };
+
+    // 1. Grassetto sul nome dell'ospite in B1
+    if (ws['B1']) {
+      ws['B1'].s = { font: { name: 'Calibri', sz: 11, bold: true }, alignment: { vertical: 'center' } };
+    }
+
+    // 2. Intestazione tabella (riga 5): Grassetto + Sfondo Grigio (#D9D9D9) + Bordi
+    if (ws['A5']) {
+      ws['A5'].s = {
+        font: { name: 'Calibri', sz: 11, bold: true },
+        fill: { fgColor: { rgb: 'D9D9D9' } },
+        border: borderThin,
+        alignment: { vertical: 'center' }
+      };
+    }
+    if (ws['B5']) {
+      ws['B5'].s = {
+        font: { name: 'Calibri', sz: 11, bold: true },
+        fill: { fgColor: { rgb: 'D9D9D9' } },
+        border: borderThin,
+        alignment: { horizontal: 'center', vertical: 'center' }
+      };
+    }
+
+    // 3. Tabella dei farmaci (dalla riga 6 in giù): Bordi visibili e colonna Scatole CENTRATA
+    for (let r = 5; r < 5 + numFarmaci; r++) {
+      const cellA = ws[XLSX.utils.encode_cell({ r, c: 0 })];
+      if (cellA) {
+        cellA.s = { font: { name: 'Calibri', sz: 11 }, border: borderThin, alignment: { vertical: 'center' } };
+      }
+      const cellB = ws[XLSX.utils.encode_cell({ r, c: 1 })];
+      if (cellB) {
+        cellB.s = { font: { name: 'Calibri', sz: 11 }, border: borderThin, alignment: { horizontal: 'center', vertical: 'center' } };
+      }
+    }
 
     // Nome del foglio per paziente (massimo 31 caratteri consentiti da Excel)
     let nomeFoglio = (paziente.nome || `Paziente ${index + 1}`).substring(0, 31);
