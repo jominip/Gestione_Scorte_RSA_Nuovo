@@ -83,9 +83,12 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
       return { quantita_31gg: penne, unita: 'penne' };
     }
 
+// Riconoscimento frequenza settimanale anche dai giorni della settimana
+    const isSettimanale = /settiman|1\s*v.*sett|ogni\s*7|luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|sabato|domenica/i.test(nome) || fr === 's1';
+
     if (/dibase|colecalciferolo|vitamina\s*d/i.test(nome)) {
       if (/gtt|gocce/i.test(nome)) return { quantita_31gg: 1, unita: 'fl' };
-      if (/settiman|1\s*v.*sett|ogni\s*7/i.test(nome) || fr === 's1') {
+      if (isSettimanale) {
         return { quantita_31gg: 4, unita: 'fl' };
       }
       if (/quindic|2\s*v.*mese|ogni\s*15/i.test(nome) || fr === 'm2') {
@@ -95,6 +98,14 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
         return { quantita_31gg: 1, unita: 'fl' };
       }
       return { quantita_31gg: 1, unita: 'fl' };
+    }
+
+    // Dobetin / B12 fiale intramuscolo
+    if (/dobetin|cianocobalamina|vitamina\s*b12/i.test(nome)) {
+      if (isSettimanale) return { quantita_31gg: 4, unita: 'fiale' };
+      if (/quindic|2\s*v.*mese|ogni\s*15/i.test(nome) || fr === 'm2') return { quantita_31gg: 2, unita: 'fiale' };
+      if (/mensil|1\s*v.*mese/i.test(nome) || fr === 'm1') return { quantita_31gg: 1, unita: 'fiale' };
+      return { quantita_31gg: 4, unita: 'fiale' };
     }
 
     if (/clexane|enoxaparina|seledie|fraxiparina|innohep/i.test(nome)) {
