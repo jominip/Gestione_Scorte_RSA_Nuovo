@@ -3,7 +3,7 @@ import * as XLSX from 'xlsx';
 
 /**
  * Genera e scarica un file Excel per un Medico di Base specifico.
- * Il file contiene un foglio per ogni paziente del medico, con il tracciato richiesto.
+ * Struttura identica all'immagine fornita dall'utente (Colonna A per etichette/farmaci, Colonna B per valori/scatole).
  */
 export function esportaExcelMedico(medicoObj, onError) {
   if (!medicoObj || !medicoObj.pazienti || medicoObj.pazienti.length === 0) {
@@ -16,19 +16,25 @@ export function esportaExcelMedico(medicoObj, onError) {
   const workbook = XLSX.utils.book_new();
 
   medicoObj.pazienti.forEach((paziente, index) => {
-    // Tracciato record richiesto:
+    // Struttura righe esatta come da immagine:
+    // Riga 1: Cognome e nome | [Nome]
+    // Riga 2: Codice fiscale | [CF]
+    // Riga 3: Codice esenzione | [Esenzione]
+    // Riga 4: (Vuota)
+    // Riga 5: Farmaco | Scatole
+    // Riga 6+: [Nome Farmaco] | [Scatole]
     const wsData = [
       ["Cognome e nome", paziente.nome || ""],
       ["Codice fiscale", paziente.codiceFiscale || ""],
       ["Codice esenzione", paziente.esenzione || ""],
-      [], // Riga vuota
-      ["Farmaco", "Scatole"]
+      [], // Riga 4 vuota
+      ["Farmaco", "Scatole"] // Riga 5 intestazioni tabella
     ];
 
     // Aggiungiamo i farmaci del paziente
     if (paziente.farmaci && paziente.farmaci.length > 0) {
       paziente.farmaci.forEach(f => {
-        wsData.push([f.farmaco, f.scatole]);
+        wsData.push([f.farmaco, Number(f.scatole) || 0]);
       });
     } else {
       wsData.push(["Nessun farmaco attivo", 0]);
@@ -36,7 +42,13 @@ export function esportaExcelMedico(medicoObj, onError) {
 
     const ws = XLSX.utils.aoa_to_sheet(wsData);
 
-    // Nome del foglio (massimo 31 caratteri, senza caratteri non validi per Excel)
+    // Impostiamo larghezze generose per le colonne A e B per evitare qualsiasi testo tagliato
+    ws['!cols'] = [
+      { wch: 30 }, // Colonna A: etichette e nomi farmaci
+      { wch: 35 }  // Colonna B: valori anagrafici e quantità scatole
+    ];
+
+    // Nome del foglio basato sul paziente (massimo 31 caratteri consentiti da Excel)
     let nomeFoglio = (paziente.nome || `Paziente ${index + 1}`).substring(0, 31);
     nomeFoglio = nomeFoglio.replace(/[\/\\?\*\[\]:]/g, '_');
 
