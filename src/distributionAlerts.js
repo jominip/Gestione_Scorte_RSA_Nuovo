@@ -6,6 +6,7 @@
  */
 
 import { calcolaFabbisognoDaTerapie } from './calcScorte';
+import { formattaNomeStandard } from './medicationMapping';
 
 const STORAGE_KEY_CONFERMA = 'rsa_distribuzione_ack_v1';
 
