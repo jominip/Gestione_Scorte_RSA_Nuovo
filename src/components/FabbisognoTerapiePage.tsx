@@ -30,6 +30,12 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
   const [regimeFilter, setRegimeFilter] = useState<'TUTTI' | 'ACC' | 'NON_ACC'>('TUTTI');
   const [expandedDrug, setExpandedDrug] = useState<string | null>(null);
 
+  // Stati per i 2 sub-tab interni alla pagina a tutto schermo
+  const [activeSubTab, setActiveSubTab] = useState<'fabbisogno' | 'medici'>('fabbisogno');
+  const [rawStato, setRawStato] = useState<any>(null);
+  const [mediciGiorni, setMediciGiorni] = useState<number>(31);
+  const [mediciError, setMediciError] = useState<string | null>(null);
+
 // Trova i pezzi per scatola da medications
   const getPackSize = (nomePrescrizione: string, unita: string) => {
     if (unita === 'fl' || unita === 'confez') return 1;
