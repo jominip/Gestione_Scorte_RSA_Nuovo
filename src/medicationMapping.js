@@ -34,7 +34,13 @@ export function formattaNomeStandard(nome) {
   // Pulizia di sicurezza: elimina qualsiasi doppio punto residuo (.. -> .)
   f = f.replace(/\.{2,}/g, '.');
 
-  return f;
+  // Se è un'insulina, rimuove la dose individuale dell'ospite dal nome (es. " 10u.i." o " 12 UI")
+  // lasciando intatto il farmaco e la sua concentrazione (es. "HUMALOG 100u.i./ml")
+  if (/insulina|lantus|novorapid|humalog|toujeo|tresiba|abasaglar|fiasp|apidra|levemir|solostar/i.test(f)) {
+    f = f.replace(/\s+\d+(?:[.,]\d+)?\s*(?:u\.i\.|ui|u)\s*$/i, '');
+  }
+
+  return f.trim();
 }
 
 // Dizionario iniziale per collegare i nomi commerciali alle scorte
