@@ -153,28 +153,6 @@ export function estraiTerapieDaAppwrite(resData) {
       const regimeOspite = (rawAcc === 'SI' || rawAcc === 'SÌ' || rawAcc === 'ACC') ? 'ACC' : 'NON_ACC';
 
 piano: pianoCodice
-
-      let isSezioneSO = false;
-      (val.grid?.r || []).forEach(item => {
-        if (item.k === 'b') {
-          isSezioneSO = Boolean(item.so === 1 || (item.t && item.t.toUpperCase().includes('S.O.')));
-          return;
-        }
-        if (isSezioneSO) return;
-
-        if (item.k === 'd' && item.n && item.n.trim()) {
-          const dose = calcolaDoseFarmaco(item);
-          if (dose) {
-            terapieEstratte.push({
-              farmaco: item.n.trim().toUpperCase(),
-              quantita_31gg: dose.quantita_31gg,
-              unita: dose.unita,
-              regime: regimeOspite,
-              piano: pianoCodice
-            });
-          }
-        }
-      });
     });
   });
 
