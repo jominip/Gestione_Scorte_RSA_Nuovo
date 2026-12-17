@@ -13,7 +13,6 @@ import ScannerModal from '@/components/ScannerModal';
 import ReceiveModal from '@/components/ReceiveModal';
 import NonInUsoTab from '@/components/NonInUsoTab';
 import { caricaStatoTerapie } from '../statoService';
-import { calcolaFabbisognoDaTerapie } from '../calcScorte';
 import { calcolaDistribuzionePianiCompleta, getStatoConfermaDistribuzione, salvaConfermaDistribuzione } from '../distributionAlerts';
 
 const ADMIN_PIN = '1234'; // Puoi cambiare questo PIN quando vuoi
