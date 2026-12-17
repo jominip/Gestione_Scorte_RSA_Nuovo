@@ -18,11 +18,10 @@ export function getStatoConfermaDistribuzione() {
     const salvato = localStorage.getItem(STORAGE_KEY_CONFERMA);
     if (!salvato) return false;
 
-    const { timestamp, ciclo } = JSON.parse(salvato);
+    const { ciclo } = JSON.parse(salvato);
     const oggi = new Date();
     const cicloCorrente = `${oggi.getFullYear()}-${oggi.getMonth() + 1}-${oggi.getDate() <= 15 ? 'Q1' : 'Q2'}`;
 
-    // Se il ciclo (quindicina/mese) è lo stesso, la conferma è valida e non disturba
     return ciclo === cicloCorrente;
   } catch (e) {
     return false;
@@ -46,20 +45,6 @@ export function salvaConfermaDistribuzione() {
   }
 }
 
-/**
- * Reset manuale della conferma (utile se si vuole forzare la riapertura dell'avviso)
- */
-export function resetConfermaDistribuzione() {
-  try {
-    localStorage.removeItem(STORAGE_KEY_CONFERMA);
-  } catch (e) {}
-}
-
-/**
- * Calcola le criticità di distribuzione per i singoli piani (PT, 1, 2, 3)
- * @param {Array} medications - Array farmaci dalla tabella medications
- * @param {Object} consumiPiani - Oggetto { [medKey]: { pt: n, 1: n, 2: n, 3: n } }
- */
 // Logica di calcolo posologia (identica a FabbisognoTerapiePage)
 function calcolaDoseFarmaco(item) {
   const nome = (item.n || '').trim();
