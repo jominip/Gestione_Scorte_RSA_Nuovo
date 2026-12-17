@@ -1,5 +1,17 @@
 // src/mediciBaseService.js
-import { formattaNomeStandard, getPackSizeSicuro } from './medicationMapping';
+
+/**
+ * Calcola il numero di pezzi per scatola in base al nome del farmaco (es. compresse, flaconi, insuline, clexane, cerotti).
+ */
+function getPackSizeLocale(nomeFarmaco) {
+  const lower = (nomeFarmaco || '').toLowerCase();
+  if (/fl|flacone|flaconi|gtt|gocce|spray|inalat|collir|sciropp/i.test(lower)) return 1;
+  if (/insulina|lantus|novorapid|humalog|toujeo|tresiba|abasaglar|fiasp|apidra|levemir|solostar|flexpen|kwikpen/i.test(lower)) return 5;
+  if (/clexane|enoxaparina/i.test(lower)) return 6;
+  if (/dobetin|cianocobalamina|b12/i.test(lower)) return 5;
+  if (/cerott|cer\b|transderm|fentanil|buprenorfina|transtec|matrifen/i.test(lower)) return 5;
+  return 30; // Default compresse/capsule
+}
 
 /**
  * Estrae i pazienti Non Acc raggruppati per Medico di Base,
@@ -16,7 +28,6 @@ export function estraiPazientiNonAccPerMedici(statoJson, giorniPeriodo = 31) {
   const mediciMap = {};
   let totalePazientiNonAcc = 0;
 
-  // Scansiona i piani da 0 a 3
   pianiNomi.forEach((pianoNome, pi) => {
     const ospitiPiano = ospitiPiani[pi] || [];
     
@@ -34,7 +45,6 @@ export function estraiPazientiNonAccPerMedici(statoJson, giorniPeriodo = 31) {
       const codiceFiscale = datiAnagrafici.c || '';
       const esenzione = datiAnagrafici.e || '';
 
-      // Recupera le terapie dell'ospite
       const chiaveTerapia = `${pi}|${nomeOspite}`;
       const tDatiOspite = terapieData[chiaveTerapia];
       const farmaciOspite = [];
@@ -53,15 +63,15 @@ export function estraiPazientiNonAccPerMedici(statoJson, giorniPeriodo = 31) {
             if (!nomeFarmaco) return;
 
             const qtaGiornaliera = parseFloat(riga.q || riga.quantita || 1) || 1;
-            const nomeStandard = formattaNomeStandard(nomeFarmaco, dosaggio);
-            const packSize = getPackSizeSicuro(nomeStandard, nomeFarmaco);
-
+            const nomeCompletoFarmaco = `${nomeFarmaco} ${dosaggio}`.trim();
+            
+            const packSize = getPackSizeLocale(nomeCompletoFarmaco);
             const fabbisognoTotaleCp = qtaGiornaliera * giorniPeriodo;
             const scatoleNecessarie = Math.ceil(fabbisognoTotaleCp / packSize);
 
             if (scatoleNecessarie > 0) {
               farmaciOspite.push({
-                farmaco: `${nomeFarmaco} ${dosaggio}`.trim(),
+                farmaco: nomeCompletoFarmaco,
                 scatole: scatoleNecessarie,
                 packSize,
                 fabbisognoCp: fabbisognoTotaleCp
