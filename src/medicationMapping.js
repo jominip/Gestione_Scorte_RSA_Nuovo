@@ -34,8 +34,11 @@ export function formattaNomeStandard(nome) {
 // Pulizia di sicurezza: elimina qualsiasi doppio punto residuo (.. -> .)
   f = f.replace(/\.{2,}/g, '.');
 
-  // Unifica i formati numerici delle migliaia (es. 25.000 -> 25000)
-  f = f.replace(/(\d+)\.(\d{3})\b/g, '$1$2');
+  // Standardizza Dibase e Vitamina D con il punto delle migliaia: 10.000u.i., 25.000u.i., 50.000u.i., 100.000u.i.
+  f = f.replace(/\b10[.]?000\s*(?:u\.?i\.?|ui)?\b/gi, '10.000u.i.');
+  f = f.replace(/\b25[.]?000\s*(?:u\.?i\.?|ui)?\b/gi, '25.000u.i.');
+  f = f.replace(/\b50[.]?000\s*(?:u\.?i\.?|ui)?\b/gi, '50.000u.i.');
+  f = f.replace(/\b100[.]?000\s*(?:u\.?i\.?|ui)?\b/gi, '100.000u.i.');
 
   // Rimuove note posologiche tra parentesi dal nome del farmaco (es. "(SABATO)", "(2V AL MESE)", "(1 VOLTA AL MESE)")
   f = f.replace(/\s*\([^)]*(?:MESE|SETT|LUNED|MARTED|MERCOLED|GIOVED|VENERD|SABATO|DOMENICA|VOLT)[^)]*\)/gi, '');
