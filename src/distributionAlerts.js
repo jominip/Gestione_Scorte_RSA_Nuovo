@@ -217,23 +217,67 @@ export function calcolaDistribuzionePianiCompleta(medications = [], resData = nu
   const avvisiQuindicinali = [];
   const avvisiMensili = [];
 
+const vociFabbisogno = Object.entries(fabbisogno);
+
+  const getPackSizeSicuro = (med, unita) => {
+    const info = `${med.active_ingredient || ''} ${med.commercial_name || ''} ${med.item_type || ''}`.toLowerCase();
+    if (unita === 'fl' || unita === 'confez' || /gocce|gtt|sciropp|collir|crema|pomata|spray|inalat|puff/i.test(info)) return 1;
+    if (unita === 'penne' || /insulina|lantus|humalog|novorapid|tresiba|toujeo/i.test(info)) return 5;
+    if (/clexane|enoxaparina/i.test(info)) return 6;
+    if (/dobetin|cianocobalamina/i.test(info) || unita === 'fiale' || /fial/i.test(info)) return 5;
+    if (/fentanil|buprenorfina|transtec|matrifen|cerott/i.test(info) || unita === 'cer') return 5;
+    if (Number(med.pack_size) > 1) return Number(med.pack_size);
+    return 30;
+  };
+
   medications.forEach(med => {
-    const pa = (med.active_ingredient || '').trim().toUpperCase();
-    const nc = (med.commercial_name || '').trim().toUpperCase();
-    const packSize = Number(med.pack_size) > 0 ? Number(med.pack_size) : 30;
+    const pa = formattaNomeStandard(med.active_ingredient || '');
+    const ncRaw = med.commercial_name && med.commercial_name !== '—' ? med.commercial_name : '';
+    const nc = formattaNomeStandard(ncRaw);
+    const dosRaw = med.dosage && med.dosage !== '—' ? med.dosage : '';
+    const dos = formattaNomeStandard(dosRaw);
 
-    const fabb = fabbisogno[pa] || fabbisogno[nc] || null;
-    if (!fabb) return;
+    if (!pa && !nc) return;
 
-    const consumoTotale31gg = fabb.fabbisognoTotale || 0;
+    // Cerca nel fabbisogno tutte le voci che corrispondono a questo farmaco + dosaggio
+    const corrispondenze = vociFabbisogno.filter(([chiave]) => {
+      const ch = chiave.toUpperCase();
+      const dosLower = dos.toLowerCase();
+
+      const matchNome = (nc && nc.length > 2 && ch.includes(nc)) || (pa && pa.length > 2 && ch.includes(pa));
+      if (!matchNome) return false;
+
+      // Se il farmaco in armadio ha un dosaggio specifico (es. 100mg vs 400mg), deve combaciare
+      if (dosLower && dosLower !== '—') {
+        return ch.toLowerCase().includes(dosLower);
+      }
+      return true;
+    });
+
+    if (corrispondenze.length === 0) return;
+
+    // Somma i consumi di tutte le righe abbinate a questo farmaco+dosaggio
+    let consumoTotale31gg = 0;
+    let unitaRilevata = 'cp';
+    const pianiSommati = { PT: 0, '1': 0, '2': 0, '3': 0 };
+
+    corrispondenze.forEach(([, val]) => {
+      consumoTotale31gg += (val.fabbisognoTotale || 0);
+      if (val.unita) unitaRilevata = val.unita;
+      pianiSommati.PT += (val.piani?.PT || 0);
+      pianiSommati['1'] += (val.piani?.['1'] || 0);
+      pianiSommati['2'] += (val.piani?.['2'] || 0);
+      pianiSommati['3'] += (val.piani?.['3'] || 0);
+    });
+
     if (consumoTotale31gg <= 0) return;
 
+    const packSize = getPackSizeSicuro(med, unitaRilevata);
     const scortaMagazzinoPL = Number(med.qty_pl) || 0;
-
     const isAltoConsumo = (consumoTotale31gg / 31) >= 2 || (consumoTotale31gg / packSize) >= 2;
 
     pianiDegenza.forEach(p => {
-      const fabbPiano31gg = Number(fabb.piani?.[p.id]) || 0;
+      const fabbPiano31gg = Number(pianiSommati[p.id]) || 0;
       if (fabbPiano31gg <= 0) return;
 
       const consumoGgPiano = fabbPiano31gg / 31;
@@ -241,9 +285,11 @@ export function calcolaDistribuzionePianiCompleta(medications = [], resData = nu
       const unitaDisponibili = scatolePiano * packSize;
       const giorniAutonomia = Math.floor(unitaDisponibili / (consumoGgPiano || 0.001));
 
-      if (isAltoConsumo && giorniAutonomia < 14) {
-        const fabbScatole14gg = Math.ceil((consumoGgPiano * 14) / packSize);
-        const daConsegnare = Math.max(1, fabbScatole14gg - scatolePiano);
+      // Segnalazione URGENTE se il farmaco è finito a 0 su quel piano, oppure alto consumo < 14gg
+      if (scatolePiano === 0 || (isAltoConsumo && giorniAutonomia < 14)) {
+        const targetGiorni = isAltoConsumo ? 14 : 31;
+        const fabbScatole = Math.ceil((consumoGgPiano * targetGiorni) / packSize);
+        const daConsegnare = Math.max(1, fabbScatole - scatolePiano);
 
         avvisiQuindicinali.push({
           farmaco: med.commercial_name && med.commercial_name !== '—' ? med.commercial_name : med.active_ingredient,
@@ -256,9 +302,7 @@ export function calcolaDistribuzionePianiCompleta(medications = [], resData = nu
           daConsegnare,
           disponibiliInPL: scortaMagazzinoPL
         });
-      }
-
-      if (isPrimaSettimana && !isAltoConsumo && giorniAutonomia < 31) {
+      } else if (isPrimaSettimana && !isAltoConsumo && giorniAutonomia < 31) {
         const fabbScatole31gg = Math.ceil(fabbPiano31gg / packSize);
         const daConsegnare = Math.max(1, fabbScatole31gg - scatolePiano);
 
