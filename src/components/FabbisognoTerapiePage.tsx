@@ -112,7 +112,9 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
     }
 
     if (/clexane|enoxaparina|seledie|fraxiparina|innohep/i.test(nome)) {
-      return { quantita_31gg: qNum * 31, unita: 'fiale' };
+      // In RSA l'eparina è 1 fiala/die (max 2). Se qNum > 2 è un refuso di inserimento nel foglio terapie
+      const fialeGiorno = (qNum > 2) ? 1 : (qNum || 1);
+      return { quantita_31gg: fialeGiorno * 31, unita: 'fiale' };
     }
 
     if (/gtt|gocce|puff|spray|inalat|collir|sciropp/i.test(nome)) {
