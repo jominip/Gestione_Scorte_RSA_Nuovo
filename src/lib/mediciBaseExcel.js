@@ -1,5 +1,5 @@
 // src/lib/mediciBaseExcel.js
-import * as XLSX from 'xlsx';
+import XLSX from 'xlsx-js-style';
 
 /**
  * Genera e scarica un file Excel per un Medico di Base specifico.
