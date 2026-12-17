@@ -297,6 +297,7 @@ if (/clexane|enoxaparina|seledie|fraxiparina|innohep/i.test(nome)) {
       return { id: 'COMPRESSE', label: 'Compresse & Capsule', icon: '💊', ordine: 1 };
     }
     return { id: 'ALTRO', label: 'Altro (Cerotti, Inalatori, Presidi)', icon: '🩹', ordine: 5 };
+  };
 
   // Raggruppamento e ordinamento alfabetico A-Z
   const gruppiFarmaci = React.useMemo(() => {
