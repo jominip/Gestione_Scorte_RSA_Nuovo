@@ -45,6 +45,29 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
     return 30;
   };
 
+  // Formattazione: Nome e Tipo in MAIUSCOLO, Dosaggi numerici, Unità in minuscolo (mg, ml, u.i.)
+  const formattaNomeFarmaco = (nome: string) => {
+    if (!nome) return '';
+    let f = nome.trim().toUpperCase();
+
+    // Riconosce forme comuni e le standardizza in maiuscolo
+    f = f.replace(/\bCOMPRESSE\b|\bCOMPRESSA\b/g, 'CP');
+    f = f.replace(/\bGOCCE\b/g, 'GTT');
+    f = f.replace(/\bFLACONI\b|\bFLACONE\b/g, 'FL');
+    f = f.replace(/\bFIALE\b|\bFIALA\b/g, 'F');
+
+    // Unità di dosaggio combinate in minuscolo (es. 2mg/ml)
+    f = f.replace(/(\d+(?:[.,]\d+)?)\s*(MG\/ML|MCG\/ML)\b/g, '$1$2'.toLowerCase());
+
+    // Unità di dosaggio standard in minuscolo (es. 100mg, 20ml, 1g)
+    f = f.replace(/(\d+(?:[.,]\d+)?)\s*(MG|ML|MCG|G)\b/g, (_, n, u) => `${n}${u.toLowerCase()}`);
+
+    // Unità Internazionali (es. 10000u.i. o 10.000u.i.)
+    f = f.replace(/(\d+(?:[.,]\d+)?)\s*(?:U\.?I\.?|UI)\b/g, '$1u.i.');
+
+    return f;
+  };
+
   const calcolaDoseFarmaco = (item: any) => {
     const nome = (item.n || '').trim();
     const nomeUpper = nome.toUpperCase();
