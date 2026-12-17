@@ -42,11 +42,19 @@ export function esportaExcelMedico(medicoObj, onError) {
 
     const ws = XLSX.utils.aoa_to_sheet(wsData);
 
-    // Impostiamo larghezze fisse e generose per le colonne A e B (niente testo tagliato)
+    // Misure esatte delle colonne come da immagine (nessun testo tagliato)
     ws['!cols'] = [
-      { wch: 30 }, // Colonna A: etichette e nomi farmaci ampi
-      { wch: 35 }  // Colonna B: valori, CF ed esenzioni
+      { wch: 38 }, // Colonna A: accoglie etichette e nomi farmaci per intero
+      { wch: 22 }  // Colonna B: proporzionata per anagrafica e colonna Scatole
     ];
+
+    // Misure altezze righe: righe dati 19pt, riga 4 di stacco 12pt, riga 5 intestazione 22pt
+    const altezzeRighe = [{ hpt: 19 }, { hpt: 19 }, { hpt: 19 }, { hpt: 12 }, { hpt: 22 }];
+    const numFarmaci = (paziente.farmaci && paziente.farmaci.length > 0) ? paziente.farmaci.length : 1;
+    for (let r = 0; r < numFarmaci; r++) {
+      altezzeRighe.push({ hpt: 19 });
+    }
+    ws['!rows'] = altezzeRighe;
 
     // Nome del foglio per paziente (massimo 31 caratteri consentiti da Excel)
     let nomeFoglio = (paziente.nome || `Paziente ${index + 1}`).substring(0, 31);
