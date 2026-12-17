@@ -173,7 +173,7 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
           const rawAcc = String(val.acc || val.a || '').trim().toUpperCase();
           const regimeOspite = (rawAcc === 'SI' || rawAcc === 'SÌ' || rawAcc === 'ACC') ? 'ACC' : 'NON_ACC';
 
-          // Terapie Orali fisse
+// Terapie Orali fisse
           const terapieF = val.grid.f || [];
           terapieF.forEach((item: any) => {
             if (item.k === 'd' && item.n && item.n.trim()) {
@@ -181,7 +181,7 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
               if (!resDose) return;
 
               terapieEstratte.push({
-                farmaco: item.n.trim(),
+                farmaco: formattaNomeFarmaco(item.n),
                 quantita_31gg: resDose.quantita_31gg,
                 unita: resDose.unita,
                 regime: regimeOspite,
@@ -207,7 +207,7 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
               if (!resDose) return;
 
               terapieEstratte.push({
-                farmaco: item.n.trim(),
+                farmaco: formattaNomeFarmaco(item.n),
                 quantita_31gg: resDose.quantita_31gg,
                 unita: resDose.unita,
                 regime: regimeOspite,
