@@ -677,10 +677,10 @@ if (/clexane|enoxaparina|seledie|fraxiparina|innohep/i.test(nome)) {
             </table>
           </div>
         </div>
+      </>
+    )}
+
+        </div>
       </div>
-          </>
-        )}
-      </div>
-    </div>
-  );
+    );
 }
