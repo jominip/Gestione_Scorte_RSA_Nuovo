@@ -450,6 +450,61 @@ export default function InventoryTab({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [lastChanges, setLastChanges] = useState<{ [key: string]: { diff: number; type: 'carico' | 'scarico' } }>({});
 
+  // --- STATO AVVISI DISTRIBUZIONE PIANI (PT, 1, 2, 3 - Magazzino PL) ---
+  const [avvisoChiuso, setAvvisoChiuso] = useState<boolean>(() => getStatoConfermaDistribuzione());
+  const [avvisiCritici, setAvvisiCritici] = useState<any[]>([]);
+  const [showDettaglioModal, setShowDettaglioModal] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (category !== 'farmaco') return;
+    let isMounted = true;
+
+    async function checkDistribuzione() {
+      try {
+        const res = await caricaStatoTerapie();
+        if (!res.success || !res.data || !res.data[0]) return;
+
+        const row = res.data[0];
+        const statoObj = typeof row.stato === 'string' ? JSON.parse(row.stato) : row.stato;
+        const terapieList = statoObj?.terapie || statoObj?.foglio_terapie || [];
+
+        const fabbisogno = calcolaFabbisognoDaTerapie(terapieList);
+        const consumiPerPiano: Record<string, any> = {};
+
+        Object.keys(fabbisogno).forEach(medKey => {
+          const item = fabbisogno[medKey];
+          // Converte il fabbisogno 31gg in consumo giornaliero di piano
+          consumiPerPiano[medKey] = {
+            pt: (item.piani?.PT || 0) / 31,
+            '1': (item.piani?.['1'] || 0) / 31,
+            '2': (item.piani?.['2'] || 0) / 31,
+            '3': (item.piani?.['3'] || 0) / 31
+          };
+        });
+
+        const resDistribuzione = calcolaDistribuzionePiani(medications, consumiPerPiano);
+        const tuttiGliAvvisi = [...resDistribuzione.avvisiQuindicinali, ...resDistribuzione.avvisiMensili];
+
+        if (isMounted) {
+          setAvvisiCritici(tuttiGliAvvisi);
+          // Rilegge lo stato di conferma (se siamo in un nuovo ciclo quindicinale/mensile si riattiva)
+          setAvvisoChiuso(getStatoConfermaDistribuzione());
+        }
+      } catch (err) {
+        console.error('Controllo distribuzione piani non riuscito:', err);
+      }
+    }
+
+    checkDistribuzione();
+    return () => { isMounted = false; };
+  }, [category, medications]);
+
+  const handleConfermaPresaVisione = () => {
+    salvaConfermaDistribuzione();
+    setAvvisoChiuso(true);
+    setShowDettaglioModal(false);
+  };
+
   // Stati per la sicurezza PIN
   const [isUnlocked, setIsUnlockedState] = useState<boolean>(() => {
     try { return sessionStorage.getItem('rsa_unlocked') === '1'; } catch { return false; }
