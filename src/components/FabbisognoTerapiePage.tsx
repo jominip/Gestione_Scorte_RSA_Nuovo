@@ -178,6 +178,7 @@ if (/clexane|enoxaparina|seledie|fraxiparina|innohep/i.test(nome)) {
         }
 
         if (!rawData || typeof rawData !== 'object') return;
+        setRawStato(rawData); // Salviamo lo stato grezzo per i medici di base
 
         const ospitiTrovati: { key: string; data: any }[] = [];
         const cercaOspitiProfondo = (obj: any, path = '') => {
