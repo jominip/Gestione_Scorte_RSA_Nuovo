@@ -502,9 +502,11 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
                         )}
                       </React.Fragment>
                     );
-                  })
-                )}
-              </tbody>
+                  })}
+                </React.Fragment>
+              ))
+            )}
+          </tbody>
             </table>
           </div>
         </div>
