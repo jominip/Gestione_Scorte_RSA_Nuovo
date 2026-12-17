@@ -379,29 +379,29 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
                           <td className="px-2 py-3 text-center text-slate-400 font-mono">
                             {packSize}
                           </td>
-                          <td className={`px-3 py-3 text-center font-bold ${scPT > 0 ? 'text-slate-900 bg-slate-50' : 'text-slate-300'}`}>
-                            {scPT > 0 ? `${scPT} sc` : '—'}
+<td className={`px-3 py-3 text-center font-bold ${scPT > 0 ? 'text-slate-900 bg-slate-50' : 'text-slate-300'}`}>
+                            {scPT > 0 ? `${scPT} SC` : '—'}
                           </td>
                           <td className={`px-3 py-3 text-center font-bold ${sc1 > 0 ? 'text-slate-900 bg-slate-50' : 'text-slate-300'}`}>
-                            {sc1 > 0 ? `${sc1} sc` : '—'}
+                            {sc1 > 0 ? `${sc1} SC` : '—'}
                           </td>
                           <td className={`px-3 py-3 text-center font-bold ${sc2 > 0 ? 'text-slate-900 bg-slate-50' : 'text-slate-300'}`}>
-                            {sc2 > 0 ? `${sc2} sc` : '—'}
+                            {sc2 > 0 ? `${sc2} SC` : '—'}
                           </td>
                           <td className={`px-3 py-3 text-center font-bold ${sc3 > 0 ? 'text-slate-900 bg-slate-50' : 'text-slate-300'}`}>
-                            {sc3 > 0 ? `${sc3} sc` : '—'}
+                            {sc3 > 0 ? `${sc3} SC` : '—'}
                           </td>
                           <td className={`px-3 py-3 text-center font-bold ${scPL > 0 ? 'text-slate-900 bg-slate-50' : 'text-slate-300'}`}>
-                            {scPL > 0 ? `${scPL} sc` : '—'}
+                            {scPL > 0 ? `${scPL} SC` : '—'}
                           </td>
                           <td className="px-4 py-3 text-center font-black text-teal-700 bg-teal-50/60 text-sm">
-                            {scTot} sc
+                            {scTot} SC
                           </td>
                           <td className="px-3 py-3 text-center font-bold text-blue-700">
-                            {scACC > 0 ? `${scACC} sc` : '0'}
+                            {scACC > 0 ? `${scACC} SC` : '0'}
                           </td>
                           <td className="px-3 py-3 text-center font-bold text-amber-700">
-                            {scNonACC > 0 ? `${scNonACC} sc` : '0'}
+                            {scNonACC > 0 ? `${scNonACC} SC` : '0'}
                           </td>
                           <td className="px-3 py-3 text-center">
                             <button
