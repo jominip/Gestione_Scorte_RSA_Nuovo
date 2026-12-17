@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { caricaStatoTerapie } from '../statoService';
 import { calcolaFabbisognoDaTerapie } from '../calcScorte';
+import { estraiPazientiNonAccPerMedici } from '../mediciBaseService';
+import { esportaExcelMedico } from '../lib/mediciBaseExcel';
 import { 
   ArrowLeft, 
   RefreshCw, 
@@ -10,7 +12,9 @@ import {
   AlertCircle, 
   ChevronDown, 
   ChevronRight,
-  Boxes
+  Boxes,
+  FileSpreadsheet,
+  Layers
 } from 'lucide-react';
 
 interface FabbisognoTerapiePageProps {
