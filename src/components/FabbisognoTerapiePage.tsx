@@ -392,49 +392,35 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
                   <th className="px-3 py-3 text-center">Dettaglio</th>
                 </tr>
               </thead>
-<tbody className="divide-y divide-slate-100">
-                {gruppiFarmaci.length === 0 ? (
+              <tbody className="divide-y divide-slate-100">
+                {listaFiltrata.length === 0 ? (
                   <tr>
                     <td colSpan={11} className="px-4 py-8 text-center text-slate-400 italic">
                       {loading ? 'Calcolo scorte per piano in corso...' : 'Nessun farmaco trovato.'}
                     </td>
                   </tr>
                 ) : (
-                  gruppiFarmaci.map(gruppo => (
-                    <React.Fragment key={gruppo.id}>
-                      {/* Intestazione Sezione Categoria */}
-                      <tr className="bg-slate-100/90 border-y border-slate-200">
-                        <td colSpan={11} className="px-4 py-2 font-black text-slate-800 text-xs tracking-wider uppercase">
-                          <span className="mr-2">{gruppo.icon}</span>
-                          <span>{gruppo.label}</span>
-                          <span className="ml-2 px-2 py-0.5 text-[10px] font-bold bg-white text-slate-600 rounded-full border border-slate-200 shadow-xs">
-                            {gruppo.items.length} {gruppo.items.length === 1 ? 'farmaco' : 'farmaci'}
-                          </span>
-                        </td>
-                      </tr>
+                  listaFiltrata.map((item, index) => {
+                    const isExpanded = expandedDrug === item.principioAttivo;
+                    const packSize = getPackSize(item.principioAttivo, item.unita);
 
-                      {/* Farmaci della Categoria in Ordine Alfabetico */}
-                      {gruppo.items.map((item, index) => {
-                        const isExpanded = expandedDrug === item.principioAttivo;
-                        const packSize = getPackSize(item.principioAttivo, item.unita);
+                    // Calcolo Scatole per ogni singolo piano
+                    const scPT = Math.ceil((item.piani?.PT || 0) / packSize);
+                    const sc1 = Math.ceil((item.piani?.['1'] || 0) / packSize);
+                    const sc2 = Math.ceil((item.piani?.['2'] || 0) / packSize);
+                    const sc3 = Math.ceil((item.piani?.['3'] || 0) / packSize);
+                    const scPL = Math.ceil((item.piani?.PL || 0) / packSize);
 
-                        // Calcolo Scatole per ogni singolo piano
-                        const scPT = Math.ceil((item.piani?.PT || 0) / packSize);
-                        const sc1 = Math.ceil((item.piani?.['1'] || 0) / packSize);
-                        const sc2 = Math.ceil((item.piani?.['2'] || 0) / packSize);
-                        const sc3 = Math.ceil((item.piani?.['3'] || 0) / packSize);
-                        const scPL = Math.ceil((item.piani?.PL || 0) / packSize);
+                    const scTot = Math.ceil((item.fabbisognoTotale || 0) / packSize);
+                    const scACC = Math.ceil((item.fabbisognoACC || 0) / packSize);
+                    const scNonACC = Math.ceil((item.fabbisognoNonACC || 0) / packSize);
 
-                        const scTot = Math.ceil((item.fabbisognoTotale || 0) / packSize);
-                        const scACC = Math.ceil((item.fabbisognoACC || 0) / packSize);
-                        const scNonACC = Math.ceil((item.fabbisognoNonACC || 0) / packSize);
-
-                        return (
-                          <React.Fragment key={`${gruppo.id}-${index}`}>
-                            <tr className="hover:bg-slate-50/80 transition-colors">
-                              <td className="px-4 py-3 font-semibold text-slate-900">
-                                {item.principioAttivo}
-                              </td>
+                    return (
+                      <React.Fragment key={index}>
+                        <tr className="hover:bg-slate-50/80 transition-colors">
+                          <td className="px-4 py-3 font-semibold text-slate-900">
+                            {item.principioAttivo}
+                          </td>
                           <td className="px-2 py-3 text-center text-slate-400 font-mono">
                             {packSize}
                           </td>
