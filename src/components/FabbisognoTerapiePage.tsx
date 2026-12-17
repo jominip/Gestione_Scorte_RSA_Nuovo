@@ -35,6 +35,7 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
     if (/clexane|enoxaparina/i.test(lower)) return 6; // Clexane: scatola da 6 siringhe preriempite
     if (/dobetin|cianocobalamina|b12/i.test(lower)) return 5; // Dobetin: scatola da 5 fiale
     if (unita === 'fiale') return 5; // Default fiale se non specificato
+    if (/fentanil|buprenorfina|transtec|matrifen/i.test(lower) || unita === 'cer') return 5; // Cerotti transdermici: conf da 5
     const medTrovato = medications.find(m => {
       const pa = (m.principio_attivo || '').toLowerCase();
       const nc = (m.nome_commerciale || '').toLowerCase();
