@@ -461,25 +461,7 @@ export default function InventoryTab({
     async function checkDistribuzione() {
       try {
         const res = await caricaStatoTerapie();
-        if (!res.success || !res.data || !res.data[0]) return;
-
-        const row = res.data[0];
-        const statoObj = typeof row.stato === 'string' ? JSON.parse(row.stato) : row.stato;
-        const terapieList = statoObj?.terapie || statoObj?.foglio_terapie || [];
-
-        const fabbisogno = calcolaFabbisognoDaTerapie(terapieList);
-        const consumiPerPiano: Record<string, any> = {};
-
-        Object.keys(fabbisogno).forEach(medKey => {
-          const item = fabbisogno[medKey];
-          // Converte il fabbisogno 31gg in consumo giornaliero di piano
-          consumiPerPiano[medKey] = {
-            pt: (item.piani?.PT || 0) / 31,
-            '1': (item.piani?.['1'] || 0) / 31,
-            '2': (item.piani?.['2'] || 0) / 31,
-            '3': (item.piani?.['3'] || 0) / 31
-          };
-        });
+        if (!res.success || !res.data) return;
 
         const resDistribuzione = calcolaDistribuzionePianiCompleta(medications, res.data);
         const tuttiGliAvvisi = [...resDistribuzione.avvisiQuindicinali, ...resDistribuzione.avvisiMensili];
