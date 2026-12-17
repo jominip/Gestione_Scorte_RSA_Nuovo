@@ -31,8 +31,17 @@ export function formattaNomeStandard(nome) {
   // Unità Internazionali in minuscolo (es. 4000 UI, 25.000 U.I., 50000UI.)
   f = f.replace(/(\d+(?:[.,+]\d+)*)\s*(?:U\.I\.|U\.I|UI\.|UI)\b/gi, '$1u.i.');
 
-  // Pulizia di sicurezza: elimina qualsiasi doppio punto residuo (.. -> .)
+// Pulizia di sicurezza: elimina qualsiasi doppio punto residuo (.. -> .)
   f = f.replace(/\.{2,}/g, '.');
+
+  // Unifica i formati numerici delle migliaia (es. 25.000 -> 25000)
+  f = f.replace(/(\d+)\.(\d{3})\b/g, '$1$2');
+
+  // Rimuove note posologiche tra parentesi dal nome del farmaco (es. "(SABATO)", "(2V AL MESE)", "(1 VOLTA AL MESE)")
+  f = f.replace(/\s*\([^)]*(?:MESE|SETT|LUNED|MARTED|MERCOLED|GIOVED|VENERD|SABATO|DOMENICA|VOLT)[^)]*\)/gi, '');
+
+  // Pulisce indicazioni tipo "1FL" o "1 FL" attaccate al nome trasformandole in forma F
+  f = f.replace(/\b1\s*(FL|F)\b/gi, 'F');
 
   // Se è un'insulina, rimuove la dose individuale dell'ospite dal nome (es. " 10u.i." o " 12 UI")
   // lasciando intatto il farmaco e la sua concentrazione (es. "HUMALOG 100u.i./ml")
@@ -40,7 +49,7 @@ export function formattaNomeStandard(nome) {
     f = f.replace(/\s+\d+(?:[.,]\d+)?\s*(?:u\.i\.|ui|u)\s*$/i, '');
   }
 
-  return f.trim();
+  return f.replace(/\s+/g, ' ').trim();
 }
 
 // Dizionario iniziale per collegare i nomi commerciali alle scorte
