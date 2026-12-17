@@ -1379,7 +1379,7 @@ const handleMoveToNonInUso = async () => {
           {sectionError && <span className="text-red-600 font-semibold">{sectionError}</span>}
         </div>
       )}
-      {deleteError && (
+{deleteError && (
         <div className="no-print flex items-center justify-between gap-2 rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700 font-semibold">
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0" />
@@ -1395,6 +1395,146 @@ const handleMoveToNonInUso = async () => {
           </button>
         </div>
       )}
+
+      {/* BANNER DISTRIBUZIONE PIANI: VISIBILE FINCHÉ NON SI CLICCA OK */}
+      {category === 'farmaco' && !avvisoChiuso && avvisiCritici.length > 0 && (
+        <div className="no-print bg-amber-50 border-2 border-amber-400 rounded-2xl p-4 shadow-sm animate-in fade-in slide-in-from-top-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="p-2 bg-amber-100 text-amber-800 rounded-xl shrink-0 mt-0.5">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <div>
+                <h4 className="text-sm font-bold text-amber-950 flex items-center gap-2">
+                  <span>Controllo Distribuzione Farmaci tra i Piani</span>
+                  <span className="bg-amber-200 text-amber-900 text-xs px-2 py-0.5 rounded-full font-extrabold">
+                    {avvisiCritici.length} criticità
+                  </span>
+                </h4>
+                <p className="text-xs text-amber-800 mt-0.5 leading-relaxed">
+                  Ci sono farmaci con scorta insufficiente per il ciclo corrente sui piani di degenza (PT, 1, 2, 3).
+                  Verifica le scorte disponibili nel magazzino PL prima di ordinare.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+              <button
+                type="button"
+                onClick={() => setShowDettaglioModal(true)}
+                className="btn-secondary text-xs bg-white hover:bg-slate-50 border-amber-300 text-amber-900 shadow-sm"
+              >
+                📋 Dettaglio Piani ({avvisiCritici.length})
+              </button>
+              <button
+                type="button"
+                onClick={handleConfermaPresaVisione}
+                className="btn-primary text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm"
+                title="Conferma presa visione (l'avviso non ricomparirà fino alla prossima quindicina)"
+              >
+                ✓ Ho preso visione / OK
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODALE DETTAGLIO DISTRIBUZIONE PIANI */}
+      {showDettaglioModal && (
+        <div className="no-print fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full p-6 space-y-4 max-h-[85vh] flex flex-col animate-in fade-in zoom-in-95 border border-slate-200">
+            <div className="flex items-center justify-between border-b pb-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Piano di Distribuzione Farmaci per Reparto
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Piani Degenza: <span className="font-semibold text-slate-700">PT, 1, 2, 3</span> • Magazzino Centrale: <span className="font-semibold text-teal-700">PL</span>
+                </p>
+              </div>
+              <button
+                onClick={() => setShowDettaglioModal(false)}
+                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="overflow-auto flex-1 border border-slate-100 rounded-xl">
+              <table className="w-full text-xs text-left border-collapse">
+                <thead className="bg-slate-50 sticky top-0 border-b border-slate-200 font-semibold text-slate-700">
+                  <tr>
+                    <th className="px-3 py-2">Farmaco / Dosaggio</th>
+                    <th className="px-3 py-2 text-center">Piano</th>
+                    <th className="px-3 py-2 text-center">Scatole al Piano</th>
+                    <th className="px-3 py-2 text-center">Autonomia</th>
+                    <th className="px-3 py-2 text-center">Mancanti</th>
+                    <th className="px-3 py-2 text-center bg-teal-50 text-teal-900">Scorta Magazzino PL</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {avvisiCritici.map((crit, idx) => (
+                    <tr key={idx} className="hover:bg-slate-50 transition-colors">
+                      <td className="px-3 py-2">
+                        <div className="font-bold text-slate-900">{crit.farmaco}</div>
+                        <div className="text-[11px] text-slate-500">{crit.dosaggio} {crit.tipo}</div>
+                      </td>
+                      <td className="px-3 py-2 text-center font-bold text-teal-800">
+                        {crit.piano}
+                      </td>
+                      <td className="px-3 py-2 text-center font-semibold text-slate-700">
+                        {crit.scatoleAttuali} sc
+                      </td>
+                      <td className="px-3 py-2 text-center">
+                        <span className="bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full font-bold text-[10px]">
+                          {crit.giorniAutonomia} gg
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 text-center font-bold text-amber-700">
+                        +{crit.daConsegnare} sc
+                      </td>
+                      <td className="px-3 py-2 text-center bg-teal-50/50">
+                        <span className={`px-2 py-0.5 rounded font-bold text-[11px] ${
+                          crit.disponibiliInPL >= crit.daConsegnare
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : crit.disponibiliInPL > 0
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'text-slate-400'
+                        }`}>
+                          {crit.disponibiliInPL} sc disponibili
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t">
+              <span className="text-[11px] text-slate-500">
+                Se le scorte sono presenti in Magazzino PL, usa il pulsante ⇄ (Trasferisci) nella tabella principale per allinearle.
+              </span>
+              <div className="flex items-center gap-2 self-end">
+                <button
+                  type="button"
+                  onClick={() => setShowDettaglioModal(false)}
+                  className="btn-secondary text-xs"
+                >
+                  Chiudi finestra
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfermaPresaVisione}
+                  className="btn-primary text-xs bg-emerald-600 hover:bg-emerald-700 font-bold"
+                >
+                  ✓ Ho preso visione / OK
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="printable-inventory-section space-y-3">
         <div className="no-print flex items-center justify-between">
           <h2 className="text-lg font-bold text-slate-900">
