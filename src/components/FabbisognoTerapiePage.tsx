@@ -288,11 +288,15 @@ if (/clexane|enoxaparina|seledie|fraxiparina|innohep/i.test(nome)) {
     ) {
       return { id: 'INIETTABILI', label: 'Fiale, Flaconi & Insuline', icon: '💉', ordine: 4 };
     }
+    // I cerotti vanno nella sezione Altro (non in compresse)
+    if (nome.includes('CER') || nome.includes('CEROTT') || unita === 'cer') {
+      return { id: 'ALTRO', label: 'Altro (Cerotti, Inalatori, Presidi)', icon: '🩹', ordine: 5 };
+    }
+
     if (nome.includes('CP') || nome.includes('CPR') || nome.includes('CPS') || nome.includes('CAPS') || unita === 'cp') {
       return { id: 'COMPRESSE', label: 'Compresse & Capsule', icon: '💊', ordine: 1 };
     }
     return { id: 'ALTRO', label: 'Altro (Cerotti, Inalatori, Presidi)', icon: '🩹', ordine: 5 };
-  };
 
   // Raggruppamento e ordinamento alfabetico A-Z
   const gruppiFarmaci = React.useMemo(() => {
