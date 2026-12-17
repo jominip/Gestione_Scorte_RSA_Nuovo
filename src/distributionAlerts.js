@@ -5,6 +5,8 @@
  * Magazzino / Scorta centrale: PL
  */
 
+import { calcolaFabbisognoDaTerapie } from './calcScorte';
+
 const STORAGE_KEY_CONFERMA = 'rsa_distribuzione_ack_v1';
 
 /**
