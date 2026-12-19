@@ -66,11 +66,31 @@ console.log("Risultato grezzo da statoService:", res);
         cercaOspitiProfondo(rawData);
         console.log(`Ospiti trovati con scheda terapie: ${ospitiTrovati.length}`);
 
-// Funzione per calcolare la dose mensile a 31 giorni in base alla forma
+// Parser sicuro per dosaggi frazionati (1/2, 1/4), decimali (0,5) e orari
+        const parseQuantitaDose = (raw) => {
+          if (typeof raw === 'number' && !isNaN(raw) && raw > 0) return raw;
+          const s = String(raw ?? '').trim().toLowerCase();
+          if (!s) return 1;
+          if (/^\d{1,2}:\d{2}$/.test(s)) return 1;
+          const mFrac = /^(\d+)\s*\/\s*(\d+)/.exec(s);
+          if (mFrac) {
+            const num = parseInt(mFrac[1], 10);
+            const den = parseInt(mFrac[2], 10);
+            if (den > 0 && num > 0) return Math.round((num / den) * 100) / 100;
+          }
+          const mNum = /^(\d+(?:[.,]\d+)?)/.exec(s);
+          if (mNum) {
+            const val = parseFloat(mNum[1].replace(',', '.'));
+            if (isFinite(val) && val > 0) return Math.round(val * 100) / 100;
+          }
+          return 1;
+        };
+
+        // Funzione per calcolare la dose mensile a 31 giorni in base alla forma
         const calcolaDoseFarmaco = (item) => {
           const nome = (item.n || '').trim();
           const nomeUpper = nome.toUpperCase();
-          const qNum = Number(item.q) || 1;
+          const qNum = parseQuantitaDose(item.q);
           const fr = (item.fr || '').toLowerCase();
 
           // 1. Esclusione Fortimel / Nutrizione Enterale
