@@ -162,15 +162,44 @@ export function estraiTerapieDaAppwrite(resData) {
     cercaOspitiProfondo(rawData);
 
     ospitiTrovati.forEach(({ key, data: val }) => {
-      const pianoRaw = String(key.split('|')[0] || '').trim();
+      // Riconoscimento piano: supporta sia '0_NOME' (Schede RSA) che '0|NOME'
       let pianoCodice = 'PL';
-      if (pianoRaw === '0') pianoCodice = 'PT';
-      else if (pianoRaw === '1') pianoCodice = '1';
-      else if (pianoRaw === '2') pianoCodice = '2';
-      else if (pianoRaw === '3') pianoCodice = '3';
+      const matchPiano = key.match(/^([0-3])[_|]/) || key.match(/^([0-3])$/);
+      if (matchPiano) {
+        pianoCodice = matchPiano[1] === '0' ? 'PT' : matchPiano[1];
+      } else if (['0', '1', '2', '3'].includes(key.charAt(0))) {
+        pianoCodice = key.charAt(0) === '0' ? 'PT' : key.charAt(0);
+      }
 
+      // Rilevamento regime ACC vs NON ACC (su scheda o anagrafica centrale)
+      let isAcc = false;
       const rawAcc = String(val.acc || val.a || '').trim().toUpperCase();
-      const regimeOspite = (rawAcc === 'SI' || rawAcc === 'SÌ' || rawAcc === 'ACC') ? 'ACC' : 'NON_ACC';
+      if (rawAcc === 'SI' || rawAcc === 'SÌ' || rawAcc === 'ACC') {
+        isAcc = true;
+      } else {
+        const nomeOspite = key.includes('_') ? key.split('_').slice(1).join('_').trim().toUpperCase()
+          : key.includes('|') ? key.split('|').slice(1).join('|').trim().toUpperCase()
+          : '';
+        if (nomeOspite && rawData?.liste?.listaDati) {
+          const ldMatch = Object.entries(rawData.liste.listaDati).find(([k, v]) => {
+            const kUp = k.toUpperCase();
+            const vNome = String(v?.nome || v?.n || '').toUpperCase();
+            return kUp.includes(nomeOspite) || vNome === nomeOspite;
+          });
+          if (ldMatch && (ldMatch[1]?.a === 'Acc' || ldMatch[1]?.acc === 'SI' || ldMatch[1]?.acc === true)) {
+            isAcc = true;
+          }
+        }
+        if (!isAcc && nomeOspite && Array.isArray(rawData?.liste?.listaospiti)) {
+          const osp = rawData.liste.listaospiti.find(o =>
+            String(o?.nome || '').trim().toUpperCase() === nomeOspite
+          );
+          if (osp && (osp.acc === true || osp.acc === 'SI' || osp.acc === 'ACC' || osp.a === 'Acc')) {
+            isAcc = true;
+          }
+        }
+      }
+      const regimeOspite = isAcc ? 'ACC' : 'NON_ACC';
 
 (val.grid?.f || []).forEach(item => {
         if (item.k === 'd' && item.n && item.n.trim()) {
