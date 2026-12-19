@@ -1181,7 +1181,7 @@ const handleMoveToNonInUso = async () => {
               <option value="1">Solo Piano 1</option>
               <option value="2">Solo Piano 2</option>
               <option value="3">Solo Piano 3</option>
-              <option value="pl">Solo Palestra (PL)</option>
+              <option value="pl">Solo Magazzino Centrale (PL)</option>
             </select>
           </div>
           <div className="hidden sm:block sm:basis-full h-0" />
