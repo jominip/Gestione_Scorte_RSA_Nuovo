@@ -2007,7 +2007,7 @@ const handleMoveToNonInUso = async () => {
                     <option value="qty_1">Piano 1</option>
                     <option value="qty_2">Piano 2</option>
                     <option value="qty_3">Piano 3</option>
-                    <option value="qty_pl">Palestra (PL)</option>
+                    <option value="qty_pl">Magazzino Centrale (PL)</option>
                   </select>
                 </div>
                 <div>
