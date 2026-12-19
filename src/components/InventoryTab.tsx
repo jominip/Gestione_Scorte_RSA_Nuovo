@@ -979,7 +979,7 @@ export default function InventoryTab({
     { key: 'qty_1', label: 'Piano 1' },
     { key: 'qty_2', label: 'Piano 2' },
       { key: 'qty_3', label: 'Piano 3' },
-    { key: 'qty_pl', label: 'Palestra (PL)' },
+    { key: 'qty_pl', label: 'Magazzino / Scorta Centrale (PL)' },
   ];
 
   const transferLive = transferMed
