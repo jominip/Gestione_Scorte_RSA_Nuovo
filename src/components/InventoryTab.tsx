@@ -1377,8 +1377,8 @@ const handleMoveToNonInUso = async () => {
         </div>
       )}
 
-      {/* BANNER DISTRIBUZIONE PIANI: VISIBILE FINCHÉ NON SI CLICCA OK */}
-      {category === 'farmaco' && !avvisoChiuso && (
+      {/* BANNER DISTRIBUZIONE PIANI: VISIBILE FINCHÉ NON SI CLICCA OK E SOLO SE CI SONO CRITICITÀ */}
+      {category === 'farmaco' && !avvisoChiuso && avvisiCritici.length > 0 && (
         <div className="no-print bg-amber-50 border-2 border-amber-400 rounded-2xl p-4 shadow-sm animate-in fade-in slide-in-from-top-2">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-3">
