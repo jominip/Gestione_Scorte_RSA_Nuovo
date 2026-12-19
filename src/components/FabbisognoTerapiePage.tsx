@@ -82,10 +82,33 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
     return f;
   };
 
+  // Parser sicuro per dosaggi frazionati (1/2, 1/4), decimali (0,5) e orari
+  const parseQuantitaDose = (raw: any): number => {
+    if (typeof raw === 'number' && !isNaN(raw) && raw > 0) return raw;
+    const s = String(raw ?? '').trim().toLowerCase();
+    if (!s) return 1;
+    // Se è un orario (es. 08:00, 20:00) sul retro, conta come 1 somministrazione
+    if (/^\d{1,2}:\d{2}$/.test(s)) return 1;
+    // Frazioni (es. "1/2", "1/4", "3/4", "1/2 cp")
+    const mFrac = /^(\d+)\s*\/\s*(\d+)/.exec(s);
+    if (mFrac) {
+      const num = parseInt(mFrac[1], 10);
+      const den = parseInt(mFrac[2], 10);
+      if (den > 0 && num > 0) return Math.round((num / den) * 100) / 100;
+    }
+    // Decimali o interi (es. "0,5", "1.5", "2")
+    const mNum = /^(\d+(?:[.,]\d+)?)/.exec(s);
+    if (mNum) {
+      const val = parseFloat(mNum[1].replace(',', '.'));
+      if (isFinite(val) && val > 0) return Math.round(val * 100) / 100;
+    }
+    return 1;
+  };
+
   const calcolaDoseFarmaco = (item: any) => {
     const nome = (item.n || '').trim();
     const nomeUpper = nome.toUpperCase();
-    const qNum = Number(item.q) || 1;
+    const qNum = parseQuantitaDose(item.q);
     const fr = (item.fr || '').toLowerCase();
 
     if (nomeUpper.includes('FORTIMEL') || nomeUpper.includes('ENTERALE')) return null;
