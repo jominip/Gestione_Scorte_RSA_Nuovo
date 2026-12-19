@@ -142,14 +142,48 @@ console.log("Risultato grezzo da statoService:", res);
           return { quantita_31gg: qNum * 31, unita: 'cp' };
         };
 
-        // Elaboriamo ciascun ospite trovato distinguendo ACC e NON ACC
+// Elaboriamo ciascun ospite trovato distinguendo ACC e NON ACC
         ospitiTrovati.forEach(({ key, data: val }) => {
-          const ospiteIndex = key.split('|')[0] || key;
-          const anonOspiteId = `Ospite ${ospiteIndex}`;
+          // Riconoscimento piano: supporta prefissi 0_, 1_, 2_, 3_ e 0|, 1|, 2|, 3|
+          let pianoCodice = 'PL';
+          const matchPiano = key.match(/^([0-3])[_|]/) || key.match(/^([0-3])$/);
+          if (matchPiano) {
+            pianoCodice = matchPiano[1] === '0' ? 'PT' : matchPiano[1];
+          } else if (['0', '1', '2', '3'].includes(key.charAt(0))) {
+            pianoCodice = key.charAt(0) === '0' ? 'PT' : key.charAt(0);
+          }
 
-          // Distinzione Accreditato (SI) vs Non Accreditato (NO/default)
+          const anonOspiteId = `Ospite (${pianoCodice})`;
+
+          // Rilevamento regime ACC vs NON ACC (scheda o anagrafica centrale)
+          let isAcc = false;
           const rawAcc = String(val.acc || val.a || '').trim().toUpperCase();
-          const regimeOspite = (rawAcc === 'SI' || rawAcc === 'SÌ' || rawAcc === 'ACC') ? 'ACC' : 'NON_ACC';
+          if (rawAcc === 'SI' || rawAcc === 'SÌ' || rawAcc === 'ACC') {
+            isAcc = true;
+          } else {
+            const nomeOspite = key.includes('_') ? key.split('_').slice(1).join('_').trim().toUpperCase()
+              : key.includes('|') ? key.split('|').slice(1).join('|').trim().toUpperCase()
+              : '';
+            if (nomeOspite && rawData?.liste?.listaDati) {
+              const ldMatch = Object.entries(rawData.liste.listaDati).find(([k, v]) => {
+                const kUp = k.toUpperCase();
+                const vNome = String(v?.nome || v?.n || '').toUpperCase();
+                return kUp.includes(nomeOspite) || vNome === nomeOspite;
+              });
+              if (ldMatch && (ldMatch[1]?.a === 'Acc' || ldMatch[1]?.acc === 'SI' || ldMatch[1]?.acc === true)) {
+                isAcc = true;
+              }
+            }
+            if (!isAcc && nomeOspite && Array.isArray(rawData?.liste?.listaospiti)) {
+              const osp = rawData.liste.listaospiti.find(o =>
+                String(o?.nome || '').trim().toUpperCase() === nomeOspite
+              );
+              if (osp && (osp.acc === true || osp.acc === 'SI' || osp.acc === 'ACC' || osp.a === 'Acc')) {
+                isAcc = true;
+              }
+            }
+          }
+          const regimeOspite = isAcc ? 'ACC' : 'NON_ACC';
 
           // 1. Terapie Orali fisse (Ore 8, 12, 18, 20)
           const terapieF = val.grid.f || [];
@@ -163,6 +197,7 @@ console.log("Risultato grezzo da statoService:", res);
                 quantita_31gg: resDose.quantita_31gg,
                 unita: resDose.unita,
                 regime: regimeOspite,
+                piano: pianoCodice,
                 ospite_id: anonOspiteId
               });
             }
@@ -189,6 +224,7 @@ console.log("Risultato grezzo da statoService:", res);
                 quantita_31gg: resDose.quantita_31gg,
                 unita: resDose.unita,
                 regime: regimeOspite,
+                piano: pianoCodice,
                 ospite_id: anonOspiteId
               });
             }
