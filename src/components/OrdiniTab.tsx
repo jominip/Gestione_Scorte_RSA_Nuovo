@@ -16,6 +16,8 @@ const [saveError, setSaveError] = useState<string | null>(null);
   const [orderFilter, setOrderFilter] = useState<'all' | 'acc' | 'non'>('all');
   const [showUrgentOnly, setShowUrgentOnly] = useState(false);
   const [showFabbisognoPage, setShowFabbisognoPage] = useState(false);
+  const [compilingFromTerapie, setCompilingFromTerapie] = useState(false);
+  const [terapieBanner, setTerapieBanner] = useState<string | null>(null);
   // Stato locale blindato per preservare i numeri digitati senza reset improvvisi
   const [orderState, setOrderState] = useState<{
     [id: string]: {
