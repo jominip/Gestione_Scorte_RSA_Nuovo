@@ -47,13 +47,14 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
     if (unita === 'fiale') return 5; // Default fiale se non specificato
     if (/fentanil|buprenorfina|transtec|matrifen/i.test(lower) || unita === 'cer') return 5; // Cerotti transdermici: conf da 5
     const medTrovato = medications.find(m => {
-      const pa = (m.principio_attivo || '').toLowerCase();
-      const nc = (m.nome_commerciale || '').toLowerCase();
+      const pa = (m.active_ingredient || m.principio_attivo || '').toLowerCase();
+      const nc = (m.commercial_name || m.nome_commerciale || '').toLowerCase();
       return (pa && lower.includes(pa)) || (nc && lower.includes(nc));
     });
 
-    if (medTrovato && Number(medTrovato.pezzi_confezione) > 0) {
-      return Number(medTrovato.pezzi_confezione);
+    const numPezzi = medTrovato ? Number(medTrovato.pack_size || medTrovato.pezzi_confezione || 0) : 0;
+    if (numPezzi > 0) {
+      return numPezzi;
     }
     // Default per compresse se non specificato
     return 30;
