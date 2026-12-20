@@ -1177,11 +1177,39 @@ const getItemsToMark = (kind: 'acc' | 'non') =>
 
           <button
             type="button"
-            onClick={() => setShowFabbisognoPage(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all whitespace-nowrap active:scale-95"
+            <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleCompilaDaTerapie}
+              disabled={compilingFromTerapie}
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-sm transition-all whitespace-nowrap active:scale-95"
+            >
+              <RefreshCw className={`h-4 w-4 ${compilingFromTerapie ? 'animate-spin' : ''}`} />
+              <span>{compilingFromTerapie ? 'Calcolo in corso...' : 'Compila da Terapie (31gg)'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowFabbisognoPage(true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all whitespace-nowrap active:scale-95"
+            >
+              <span>Apri Fabbisogno a Tutto Schermo</span>
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!soloPresidi && terapieBanner && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-900">
+          <span>{terapieBanner}</span>
+          <button
+            type="button"
+            onClick={() => setTerapieBanner(null)}
+            className="rounded p-0.5 text-emerald-700 hover:bg-emerald-100"
+            title="Chiudi avviso"
           >
-            <span>Apri Fabbisogno a Tutto Schermo</span>
-            <ArrowRight className="h-4 w-4" />
+            <X className="h-4 w-4" />
           </button>
         </div>
       )}
