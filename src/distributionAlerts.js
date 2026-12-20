@@ -275,7 +275,8 @@ const vociFabbisogno = Object.entries(fabbisogno);
     if (/clexane|enoxaparina/i.test(info)) return 6;
     if (/dobetin|cianocobalamina/i.test(info) || unita === 'fiale' || /fial/i.test(info)) return 5;
     if (/fentanil|buprenorfina|transtec|matrifen|cerott/i.test(info) || unita === 'cer') return 5;
-    if (Number(med.pack_size) > 1) return Number(med.pack_size);
+    const pSize = Number(med.pack_size || med.pezzi_confezione || 0);
+    if (pSize > 1) return pSize;
     return 30;
   };
 
