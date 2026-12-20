@@ -1,4 +1,14 @@
 import React, { useState, useMemo } from 'react';
+import { Search, Download, Eye, EyeOff, Pill, ShoppingCart, X, AlertTriangle, ArrowRight, RefreshCw } from 'lucide-react';
+import { totalQty, supabase, Medication } from '@/lib/supabase';
+import { exportOrderExcel } from '@/lib/excel';
+import { isAntibiotic } from '@/lib/antibiotics';
+import { categoriaSpeciale, ORDINE_CATEGORIE_SPECIALI } from '@/lib/topici';
+import FabbisognoTerapiePage from './FabbisognoTerapiePage';
+import { caricaStatoTerapie } from '../statoService';
+import { estraiTerapieDaAppwrite } from '../distributionAlerts';
+import { calcolaFabbisognoDaTerapie } from '../calcScorte';
+import { formattaNomeStandard } from '../medicationMapping';
 type Props = {
   medications: Medication[];
   onMedicationUpdated?: () => void;
