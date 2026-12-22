@@ -285,6 +285,7 @@ const overrides = getStoredOverrides();
           return;
         }
         if (isSezioneSO || (riga.k && riga.k !== 'd')) return;
+        if (isTerapiaScaduta(riga.f)) return;
 
         const nomeFarmaco = (riga.n || riga.nome || '').trim();
         if (!nomeFarmaco) return;
