@@ -145,14 +145,70 @@ export function safetyThreshold(_m: any): number {
   return 1;
 }
 
-export function targetSum(m: any): number {
-  return (m.targ_acc || 0) + (m.targ_non_acc || 0);
+export type OrderDeficit = {
+  giacenza: number;
+  targAcc: number;
+  targNonAcc: number;
+  inOrderAcc: number;
+  inOrderNonAcc: number;
+  orderAcc: number;
+  orderNonAcc: number;
+  total: number;
+  isSpecial: boolean;
+};
+
+export function getOrderDeficit(m: any): OrderDeficit {
+  const g = totalQty(m);
+  if (m?.category === 'presidio') {
+    const orderAcc = Math.max(0, Number(m?.order_qty) || 0);
+    return {
+      giacenza: g,
+      targAcc: 0,
+      targNonAcc: 0,
+      inOrderAcc: 0,
+      inOrderNonAcc: 0,
+      orderAcc,
+      orderNonAcc: 0,
+      total: orderAcc,
+      isSpecial: false,
+    };
+  }
+
+  const isSpecial = categoriaSpeciale(m || {}) !== null;
+  const targAcc = Math.max(0, Number(m?.targ_acc) || 0);
+  const targNonAcc = isSpecial ? 0 : Math.max(0, Number(m?.targ_non_acc) || 0);
+  const isOrdered = Boolean(m?.is_ordered);
+  const inOrderAcc = isOrdered ? Math.max(0, Number(m?.ordered_acc) || 0) : 0;
+  const inOrderNonAcc = isOrdered ? Math.max(0, Number(m?.ordered_non_acc) || 0) : 0;
+
+  const baseAcc = Math.max(0, targAcc - g);
+  const orderAcc = Math.max(0, baseAcc - inOrderAcc);
+  const giacenzaResidua = Math.max(0, g - targAcc);
+  const baseNonAcc = isSpecial ? 0 : Math.max(0, targNonAcc - giacenzaResidua);
+  const orderNonAcc = Math.max(0, baseNonAcc - inOrderNonAcc);
+
+  return {
+    giacenza: g,
+    targAcc,
+    targNonAcc,
+    inOrderAcc,
+    inOrderNonAcc,
+    orderAcc,
+    orderNonAcc,
+    total: orderAcc + orderNonAcc,
+    isSpecial,
+  };
 }
 
-// Da ordinare = giacenza sotto la somma dei target (stessa regola della lista Ordini)
+export function targetSum(m: any): number {
+  if (!m) return 0;
+  const isSpecial = m.category === 'farmaco' && categoriaSpeciale(m) !== null;
+  return (Number(m.targ_acc) || 0) + (isSpecial ? 0 : (Number(m.targ_non_acc) || 0));
+}
+
+// Da ordinare = giacenza sotto i target al netto delle scatole già In Ordine
 export function needsOrder(m: any): boolean {
-  const sum = targetSum(m);
-  return sum > 0 && totalQty(m) < sum;
+  return getOrderDeficit(m).total > 0;
 }
 
 // Sotto soglia (giallo): 2 scatole o meno sempre, oppure sotto la somma dei target
