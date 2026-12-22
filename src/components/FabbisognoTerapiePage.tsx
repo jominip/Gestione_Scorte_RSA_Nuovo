@@ -1001,12 +1001,11 @@ const isBandaEsclusa = (bItem: any) => {
                               {/* Pezzi per scatola modificabili al volo */}
                               <td className="px-2 py-2.5 text-center">
                                 <input
-                                    type="number"
-                                    min="0"
-                                    max="999"
-                                    value={data.isOverridden ? data.sc : (data.sc > 0 ? data.sc : '')}
-                                    placeholder="—"
-                                    onChange={(e) => {
+                                  type="number"
+                                  min="1"
+                                  max="999"
+                                  value={packSize}
+                                  onChange={(e) => {
                                     const val = parseInt(e.target.value, 10);
                                     if (!isNaN(val) && val > 0) {
                                       aggiornaOverride(item.principioAttivo, 'packSize', val);
@@ -1034,7 +1033,7 @@ const isBandaEsclusa = (bItem: any) => {
                                     type="number"
                                     min="0"
                                     max="999"
-                                    value={data.sc > 0 ? data.sc : ''}
+                                    value={data.isOverridden ? data.sc : (data.sc > 0 ? data.sc : '')}
                                     placeholder="—"
                                     onChange={(e) => {
                                       const val = e.target.value === '' ? null : parseInt(e.target.value, 10);
