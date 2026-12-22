@@ -36,44 +36,60 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
   const [mediciGiorni, setMediciGiorni] = useState<number>(31);
   const [mediciError, setMediciError] = useState<string | null>(null);
 
-// Trova i pezzi per scatola da medications con fallback sicuro per evitare divisioni errate
+// Trova i pezzi per scatola da medications (match nome + dosaggio, ignora default DB = 1)
   const getPackSize = (nomePrescrizione: string, unita: string) => {
     const lower = (nomePrescrizione || '').toLowerCase();
     const unitLower = (unita || '').toLowerCase();
 
-    // 1. Verifica prima nel database delle scorse (medications) se esiste corrispondenza esatta o parziale
+    // Flaconi/confezioni multidose sono già conteggiati a flacone/scatola
+    if (unitLower === 'fl' || unitLower === 'confez') return 1;
+
+    const normDos = (s: string) =>
+      String(s || '')
+        .toLowerCase()
+        .replace(/\s+/g, '')
+        .replace(/,/g, '.')
+        .replace(/u\.?i\.?/g, 'ui');
+    const escapeRx = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const lowerDos = normDos(lower);
+
+    const estraiNomi = (raw: string) =>
+      String(raw || '')
+        .toLowerCase()
+        .split(/[\/(),]/)
+        .map(t => t.trim())
+        .filter(t => t && t !== '—' && t.length >= 4);
+
+    // 1. Verifica in medications sia nome che dosaggio (es. AKINETON 4mg ≠ 2mg)
     const medTrovato = medications.find(m => {
-      const pa = (m.active_ingredient || m.principio_attivo || '').toLowerCase();
-      const nc = (m.commercial_name || m.nome_commerciale || '').toLowerCase();
-      return (pa && lower.includes(pa)) || (nc && lower.includes(nc));
+      const nomiPa = estraiNomi(m.active_ingredient || m.principio_attivo || '');
+      const nomiNc = estraiNomi(m.commercial_name || m.nome_commerciale || '');
+      const matchNome =
+        nomiPa.some(t => lower.includes(t)) ||
+        nomiNc.some(t => lower.includes(t));
+      if (!matchNome) return false;
+
+      const dosRaw = String(m.dosage || m.dosaggio || '').trim();
+      if (!dosRaw || dosRaw === '—') return true;
+      const dosClean = normDos(dosRaw);
+      if (!dosClean) return true;
+      const dosRegex = new RegExp(`(^|[^0-9.])${escapeRx(dosClean)}(?![0-9/])`, 'i');
+      return dosRegex.test(lowerDos);
     });
 
     const numPezziDb = medTrovato ? Number(medTrovato.pack_size || medTrovato.pezzi_confezione || 0) : 0;
-    if (numPezziDb > 0) {
+    if (numPezziDb > 1) {
       return numPezziDb;
     }
 
-    // 2. Regole standard di fallback basate sul tipo di farmaco e unità
-    if (unitLower === 'fl' || unitLower === 'confez' || /gtt|gocce|sciropp|collir|crema|pomata|spray|inalat|puff/i.test(lower)) {
-      return 1;
-    }
-    if (unitLower === 'penne' || /insulina|lantus|humalog|novorapid|tresiba|toujeo|abasaglar|fiasp|apidra|levemir|solostar/i.test(lower)) {
-      return 5;
-    }
-    if (/clexane|enoxaparina|seledie|fraxiparina|innohep/i.test(lower)) {
-      return 6;
-    }
-    if (/dobetin|cianocobalamina|b12/i.test(lower) || unitLower === 'fiale' || /fial/i.test(lower)) {
-      return 5;
-    }
-    if (/fentanil|buprenorfina|transtec|matrifen|cerott/i.test(lower) || unitLower === 'cer') {
-      return 5;
-    }
-    if (/bust|sachet|polv/i.test(lower) || unitLower === 'bust') {
-      return 30; // Default comune per bustine
-    }
+    // 2. Fallback clinici standard da prontuario
+    if (unitLower === 'penne' || /insulina|lantus|humalog|novorapid|tresiba|toujeo|abasaglar|fiasp|apidra|levemir|solostar/i.test(lower)) return 5;
+    if (/clexane|enoxaparina/i.test(lower)) return /6000|8000|10000/.test(lower) ? 10 : 6;
+    if (/dobetin|cianocobalamina|b12/i.test(lower) || unitLower === 'fiale') return 5;
+    if (/fentanil|buprenorfina|transtec|matrifen|cerott/i.test(lower) || unitLower === 'cer') return 5;
+    if (/gtt|gocce|puff|spray|inalat|collir|crema|pomata|sciropp|\bsci\.?(?:\s|$)|\bsoluz|\bsol\.(?:\s|$)|\bsosp/i.test(lower)) return 1;
 
-    // 3. Fallback assoluto per compresse/capsule o unità generiche: 30 pezzi (impedisce il bug di 31 SC)
+    // 3. Default compresse/capsule/bustine: 30 pezzi (impedisce 31/1 = 31 SC)
     return 30;
   };
 
