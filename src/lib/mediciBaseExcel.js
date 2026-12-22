@@ -1,8 +1,7 @@
-// src/mediciBaseService.js
-import { isTerapiaScaduta } from './distributionAlerts';
+// src/lib/mediciBaseExcel.js
 
 /**
- * Lettura override manuali salvati in localStorage (fabbisogno_manual_overrides_v1).
+ * Escapa i caratteri speciali per garantire un XML di Excel valido al 100%.
  */
 function escapeXml(str) {
   return String(str || '')
