@@ -58,16 +58,127 @@ export function formattaNomeStandard(nome) {
   return f.replace(/\s+/g, ' ').trim();
 }
 
-// Dizionario iniziale per collegare i nomi commerciali alle scorte
+// Mappa Nome Commerciale -> Principio Attivo ricavata dal Prontuario 2015 (2)
+// I dosaggi e le forme farmaceutiche restano invariati e rigorosamente separati.
 const COMMERCIAL_TO_STOCK_MAP = {
-  // Esempi fittizi
-  "farma_a commerciale": "principio_attivo_a dosaggio",
-  "farma_b commerciale": "principio_attivo_b dosaggio",
+  // Cardiologia / Ipertensione / Anticoagulanti
+  "cardicor": "bisoprololo",
+  "sequacor": "bisoprololo",
+  "congescor": "bisoprololo",
+  "lobivon": "nebivololo",
+  "dilatrend": "carvedilolo",
+  "norvasc": "amlodipina",
+  "triatec": "ramipril",
+  "tareg": "valsartan",
+  "rixil": "valsartan",
+  "aprovel": "irbesartan",
+  "karvea": "irbesartan",
+  "coversyl": "perindopril",
+  "procaptan": "perindopril",
+  "enapren": "enalapril",
+  "zestril": "lisinopril",
+  "lasix": "furosemide",
+  "torvast": "atorvastatina",
+  "crestor": "rosuvastatina",
+  "provisacor": "rosuvastatina",
+  "sivastin": "simvastatina",
+  "plavix": "clopidogrel",
+  "coumadin": "warfarin",
+  "clexane": "enoxaparina",
+  // Neurologia / Psichiatria
+  "cymbalta": "duloxetina",
+  "xeristar": "duloxetina",
+  "cipralex": "escitalopram",
+  "sereupin": "paroxetina",
+  "daparox": "paroxetina",
+  "zoloft": "sertralina",
+  "remeron": "mirtazapina",
+  "trittico": "trazodone",
+  "efexor": "venlafaxina",
+  "tavor": "lorazepam",
+  "minias": "lormetazepam",
+  "luzul": "lormetazepam",
+  "rivotril": "clonazepam",
+  "valium": "diazepam",
+  "tranquirit": "diazepam",
+  "ansiolin": "diazepam",
+  "xanax": "alprazolam",
+  "frontal": "alprazolam",
+  "lexotan": "bromazepam",
+  "stilnox": "zolpidem",
+  "zyprexa": "olanzapina",
+  "seroquel": "quetiapina",
+  "risperdal": "risperidone",
+  "haldol": "aloperidolo",
+  "serenase": "aloperidolo",
+  "leponex": "clozapina",
+  "depakin": "sodio valproato",
+  "keppra": "levetiracetam",
+  "lyrica": "pregabalin",
+  "aricept": "donepezil",
+  "ebixa": "memantina",
+  "exelon": "rivastigmina",
+  "lioresal": "baclofene",
+  // Gastroenterologia / Metabolismo / Varie
+  "pantorc": "pantoprazolo",
+  "lansox": "lansoprazolo",
+  "limpidex": "lansoprazolo",
+  "nexium": "esomeprazolo",
+  "lucen": "esomeprazolo",
+  "esopral": "esomeprazolo",
+  "antra": "omeprazolo",
+  "lattulac": "lattulosio",
+  "portolac": "lattulosio",
+  "duphalac": "lattulosio",
+  "laevolac": "lattulosio",
+  "movicol": "macrogol",
+  "paxabel": "macrogol",
+  "dissenten": "loperamide",
+  "imodium": "loperamide",
+  "lopemid": "loperamide",
+  "motilium": "domperidone",
+  "plasil": "metoclopramide",
+  "zyloric": "allopurinolo",
+  "xatral": "alfuzosina",
+  "mittoval": "alfuzosina",
+  "omnic": "tamsulosina",
+  "pradif": "tamsulosina",
+  "cardura": "doxazosina",
+  "dedralen": "doxazosina",
+  "avodart": "dutasteride",
+  "silodyx": "silodosina",
+  "urorec": "silodosina",
+  "glucophage": "metformina",
+  "zuglimet": "metformina",
+  "slowmet": "metformina",
+  "metbay": "metformina",
+  "dibase": "colecalciferolo",
+  "dobetin": "cianocobalamina",
+  "deltacortene": "prednisone",
+  "urbason": "metilprednisolone",
+  "tachipirina": "paracetamolo",
+  "brufen": "ibuprofene",
+  "moment": "ibuprofene",
+  "toradol": "ketorolac",
+  "contramal": "tramadolo",
+  "oki": "ketoprofene",
 };
+
+const SORTED_BRAND_KEYS = Object.keys(COMMERCIAL_TO_STOCK_MAP).sort((a, b) => b.length - a.length);
 
 export function getStockDrugName(commercialName) {
   const normalized = normalizeDrugName(commercialName);
   if (!normalized) return '';
-  const baseName = COMMERCIAL_TO_STOCK_MAP[normalized] || commercialName || normalized;
-  return formattaNomeStandard(baseName);
+
+  let mapped = normalized;
+  for (const brand of SORTED_BRAND_KEYS) {
+    const escaped = brand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const rx = new RegExp(`\\b${escaped}\\b`, 'i');
+    if (rx.test(mapped)) {
+      mapped = mapped.replace(rx, COMMERCIAL_TO_STOCK_MAP[brand]);
+      break;
+    }
+  }
+
+  return formattaNomeStandard(mapped);
 }
