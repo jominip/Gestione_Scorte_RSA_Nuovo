@@ -1,4 +1,5 @@
 // src/mediciBaseService.js
+import { isTerapiaScaduta } from './distributionAlerts';
 
 /**
  * Lettura override manuali salvati in localStorage (fabbisogno_manual_overrides_v1).
