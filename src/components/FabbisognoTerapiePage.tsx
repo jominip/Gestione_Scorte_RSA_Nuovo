@@ -400,8 +400,7 @@ if (/clexane|enoxaparina|seledie|fraxiparina|innohep/i.test(nome)) {
       return { id: 'GOCCE', label: 'Gocce & Sciroppi', icon: '💧', ordine: 2 };
     }
     if (
-      nome.includes('FIALA') || nome.includes('FIALE') || 
-      nome.includes('FL') || unita === 'fiale' || unita === 'penne' || unita === 'fl' ||
+      /\bFIAL[AE]\b|\bFL\b/.test(nome) || unita === 'fiale' || unita === 'penne' || unita === 'fl' ||
       /INSULINA|CLEXANE|ENOXAPARINA|SOLOSTAR|TRESIBA|LANTUS|HUMALOG|NOVORAPID/i.test(nome)
     ) {
       return { id: 'INIETTABILI', label: 'Fiale, Flaconi & Insuline', icon: '💉', ordine: 4 };
