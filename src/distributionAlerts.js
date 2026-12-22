@@ -73,7 +73,7 @@ function calcolaDoseFarmaco(item) {
   const qNum = parseQuantitaDose(item.q);
   const fr = (item.fr || '').toLowerCase();
 
-  if (nomeUpper.includes('FORTIMEL') || nomeUpper.includes('ENTERALE')) return null;
+  if (/FORTIMEL|ENTERALE|NUTRISON|FRESUBIN|NUTRIDRINK|CUBITAN|MERITENE|DIASIP|RESOURCE|ENSURE|SONDINO/.test(nomeUpper)) return null;
 
   if (/insulina|lantus|novorapid|humalog|toujeo|tresiba|abasaglar|fiasp|apidra|levemir|solostar|flexpen|kwikpen/i.test(nome)) {
     const uiGiorno = qNum > 0 ? qNum : 10;
