@@ -440,41 +440,42 @@ export function calcolaDistribuzionePianiCompleta(medications = [], resData = nu
   const avvisiMensili = [];
 
 const vociFabbisogno = Object.entries(fabbisogno);
+  const manualOverrides = leggiManualOverrides();
 
-  const getPackSizeSicuro = (med, unita) => {
-    const info = `${med.active_ingredient || ''} ${med.commercial_name || ''} ${med.item_type || ''}`.toLowerCase();
-    if (unita === 'fl' || unita === 'confez' || /gocce|gtt|sciropp|collir|crema|pomata|spray|inalat|puff/i.test(info)) return 1;
-    if (unita === 'penne' || /insulina|lantus|humalog|novorapid|tresiba|toujeo/i.test(info)) return 5;
-    if (/clexane|enoxaparina/i.test(info)) return 6;
-    if (/dobetin|cianocobalamina/i.test(info) || unita === 'fiale' || /fial/i.test(info)) return 5;
-    if (/fentanil|buprenorfina|transtec|matrifen|cerott/i.test(info) || unita === 'cer') return 5;
-    const pSize = Number(med.pack_size || med.pezzi_confezione || 0);
-    if (pSize > 1) return pSize;
-    return 30;
-  };
+  const getPackSizeSicuro = (med, unita) => getPackSizePerArmadio(med, unita, manualOverrides);
 
   medications.forEach(med => {
     if (med.category && med.category !== 'farmaco') return;
+    if (med.hidden) return;
 
     const pa = formattaNomeStandard(med.active_ingredient || '');
     const ncRaw = med.commercial_name && med.commercial_name !== '—' ? med.commercial_name : '';
     const nc = formattaNomeStandard(ncRaw);
     const dosRaw = med.dosage && med.dosage !== '—' ? med.dosage : '';
-    const dos = formattaNomeStandard(dosRaw);
+    const dosClean = dosRaw ? normDosaggioConfronto(dosRaw) : '';
+    const dosRegex = dosClean
+      ? new RegExp(`(^|[^0-9.])${escapeRx(dosClean)}(?![0-9/])`, 'i')
+      : null;
 
-    if (!pa && !nc) return;
+    const tokensPa = estraiTokensNome(med.active_ingredient);
+    const tokensNc = estraiTokensNome(ncRaw);
 
-    // Cerca nel fabbisogno tutte le voci che corrispondono a questo farmaco + dosaggio
+    if (!pa && !nc && tokensPa.length === 0 && tokensNc.length === 0) return;
+
+    // Cerca nel fabbisogno tutte le voci che corrispondono a questo farmaco + dosaggio esatto
     const corrispondenze = vociFabbisogno.filter(([chiave]) => {
       const ch = chiave.toUpperCase();
-      const dosLower = dos.toLowerCase();
+      const chLow = chiave.toLowerCase();
 
-      const matchNome = (nc && nc.length > 2 && ch.includes(nc)) || (pa && pa.length > 2 && ch.includes(pa));
+      const matchNome =
+        (nc && nc.length > 2 && ch.includes(nc)) ||
+        (pa && pa.length > 2 && ch.includes(pa)) ||
+        tokensNc.some((t) => t.length >= 4 && chLow.includes(t)) ||
+        tokensPa.some((t) => t.length >= 4 && chLow.includes(t));
       if (!matchNome) return false;
 
-      // Se il farmaco in armadio ha un dosaggio specifico (es. 100mg vs 400mg), deve combaciare
-      if (dosLower && dosLower !== '—') {
-        return ch.toLowerCase().includes(dosLower);
+      if (dosRegex) {
+        return dosRegex.test(normDosaggioConfronto(chLow));
       }
       return true;
     });
