@@ -2092,6 +2092,15 @@ const handleMoveToNonInUso = async () => {
 
                     const total = totalQty(med);
                     const isLow = isBelowThreshold(med);
+                    const ordInfo = category === 'farmaco' ? ordiniDaGiacenza.byId[med.id] : undefined;
+                    const deficit = getOrderDeficit(med);
+                    const totDaOrdinare = category === 'farmaco'
+                      ? (ordInfo ? ordInfo.totalToOrder : deficit.total)
+                      : 0;
+                    const isNonInUsoZero = Boolean(ordInfo?.isNonInUso);
+                    const inArrivoTot = med.is_ordered
+                      ? (Number(med.ordered_acc) || 0) + (Number(med.ordered_non_acc) || 0)
+                      : 0;
                     const isConfirming = deleteId === med.id;
                     const isChecked = selectedIds.includes(med.id);
                     const change = lastChanges[med.id];
