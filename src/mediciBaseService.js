@@ -218,7 +218,18 @@ const overrides = getStoredOverrides();
         if (fr === 'm1') return 1 * nMesi;
         if (fr === 'm2') return 2 * nMesi;
         if (/gg\s*altern|giorni\s*altern|ogni\s*2\s*giorn/i.test(lower)) return Math.ceil(giorniPeriodo / 2);
+        if (/ogni\s*3\s*giorn|ogni\s*72\s*or/i.test(lower)) return Math.ceil(giorniPeriodo / 3);
+        if (/ogni\s*7\s*giorn/i.test(lower)) return Math.ceil(giorniPeriodo / 7);
+        if (/dal\s*lun(?:ed[iì])?\s*al\s*mar/i.test(lower)) return Math.ceil((2 * giorniPeriodo) / 7);
+        if (/dal\s*lun(?:ed[iì])?\s*al\s*mer/i.test(lower)) return Math.ceil((3 * giorniPeriodo) / 7);
+        if (/dal\s*lun(?:ed[iì])?\s*al\s*gio/i.test(lower)) return Math.ceil((4 * giorniPeriodo) / 7);
         if (/dal\s*lun(?:ed[iì])?\s*al\s*ven/i.test(lower)) return Math.ceil((5 * giorniPeriodo) / 7);
+        if (/dal\s*lun(?:ed[iì])?\s*al\s*sab/i.test(lower)) return Math.ceil((6 * giorniPeriodo) / 7);
+        if (/dal\s*ven(?:erd[iì])?\s*al\s*dom/i.test(lower)) return Math.ceil((3 * giorniPeriodo) / 7);
+        const mSett = /\b([1-7])\s*(?:gg|giorni|volte|v\.?)\s*(?:a(?:lla)?|\/|x)\s*sett/i.exec(lower);
+        if (mSett) return Math.ceil((parseInt(mSett[1], 10) * giorniPeriodo) / 7);
+        const mMese = /\b([1-9])\s*(?:volte|v\.?)\s*(?:al|\/|x)\s*mese/i.exec(lower);
+        if (mMese) return parseInt(mMese[1], 10) * nMesi;
         return giorniPeriodo;
       };
 
