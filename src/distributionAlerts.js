@@ -380,3 +380,281 @@ const vociFabbisogno = Object.entries(fabbisogno);
     totaleAvvisi: avvisiQuindicinali.length + avvisiMensili.length
   };
 }
+
+// --- CONTROLLO AUTOMATICO FARMACI "NON IN USO" (DIMISSIONI, DECESSI, SOSPENSIONI) ---
+
+const STORAGE_KEY_NON_IN_USO_ACK = 'rsa_non_in_uso_ack_v1';
+
+/**
+ * Ritorna gli ID farmaci già confermati dall'operatore.
+ * Se compare un NUOVO farmaco rimasto a 0 ospiti, il banner ricompare automaticamente.
+ */
+export function getIdsConfermatiNonInUso() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_NON_IN_USO_ACK);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed?.ids) ? parsed.ids : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Salva gli ID confermati quando l'utente clicca "✓ Ho preso visione / OK"
+ */
+export function salvaConfermaNonInUso(ids = []) {
+  try {
+    localStorage.setItem(
+      STORAGE_KEY_NON_IN_USO_ACK,
+      JSON.stringify({
+        timestamp: new Date().toISOString(),
+        ids: Array.isArray(ids) ? ids : []
+      })
+    );
+  } catch (e) {
+    console.error('Errore salvataggio conferma non in uso:', e);
+  }
+}
+
+/**
+ * Verifica se una data di fine terapia (gg/mm/aaaa, gg/mm/aa o ISO aaaa-mm-gg) è scaduta rispetto a oggi.
+ * Se vuota o non valida restituisce false (prudente: non esclude la riga).
+ */
+export function isTerapiaScaduta(raw) {
+  if (!raw) return false;
+  const s = String(raw).trim();
+  if (!s) return false;
+
+  let d = null;
+  const mIt = /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/.exec(s);
+  if (mIt) {
+    const gg = parseInt(mIt[1], 10);
+    const mm = parseInt(mIt[2], 10);
+    let aa = parseInt(mIt[3], 10);
+    if (aa < 100) aa += 2000;
+    d = new Date(aa, mm - 1, gg);
+    if (d.getFullYear() !== aa || d.getMonth() !== mm - 1 || d.getDate() !== gg) return false;
+  } else {
+    const mIso = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
+    if (mIso) {
+      const aa = parseInt(mIso[1], 10);
+      const mm = parseInt(mIso[2], 10);
+      const gg = parseInt(mIso[3], 10);
+      d = new Date(aa, mm - 1, gg);
+      if (d.getFullYear() !== aa || d.getMonth() !== mm - 1 || d.getDate() !== gg) return false;
+    }
+  }
+
+  if (!d) return false;
+  const oggi = new Date();
+  oggi.setHours(0, 0, 0, 0);
+  return d.getTime() < oggi.getTime();
+}
+
+const normNomeOspiteKey = (raw) =>
+  String(raw || '')
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, ' ');
+
+const estraiNomeOspiteDaChiave = (chiave) => {
+  const s = String(chiave || '').trim();
+  if (/^[0-3][_|]/.test(s)) return normNomeOspiteKey(s.slice(2));
+  return normNomeOspiteKey(s);
+};
+
+const normDosaggioConfronto = (s) =>
+  String(s || '')
+    .toLowerCase()
+    .replace(/(\d)\.(\d{3})(?!\d)/g, '$1$2')
+    .replace(/\s+/g, '')
+    .replace(/,/g, '.')
+    .replace(/u\.?i\.?/g, 'ui');
+
+const escapeRx = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const estraiTokensNome = (raw) =>
+  String(raw || '')
+    .toLowerCase()
+    .split(/[\/(),]/)
+    .map((t) => t.trim())
+    .filter((t) => t && t !== '—' && t.length >= 3);
+
+/**
+ * Rileva i farmaci presenti in Armadio (category === 'farmaco', non nascosti, tot scatole > 0)
+ * che NON sono più prescritti a nessun ospite attivo (incluse righe S.O., escluse righe f < oggi
+ * ed esclusi ospiti in manuali.archivioDati non più presenti in listaDati/listaospiti).
+ */
+export function calcolaFarmaciNonInUso(medications = [], resData = null) {
+  if (!resData || !Array.isArray(medications) || medications.length === 0) return [];
+
+  const righe = Array.isArray(resData)
+    ? resData
+    : (resData?.documents || (resData ? [resData] : []));
+
+  const nomiFarmaciAttivi = []; // [{ raw, std, dosRaw, dosStd }]
+  let ospitiAttiviLetti = 0;
+
+  righe.forEach((row) => {
+    let rawData = row?.dati !== undefined ? row.dati : row;
+    if (typeof rawData === 'string') {
+      try {
+        rawData = JSON.parse(rawData);
+      } catch {
+        rawData = null;
+      }
+    }
+    if (!rawData || typeof rawData !== 'object') return;
+
+    // 1. Nomi ospiti attivi (protegge ospiti dimessi in passato e poi riammessi)
+    const attiviSet = new Set();
+    const listaDati = rawData?.liste?.listaDati || rawData?.manuali?.listaDati || {};
+    if (listaDati && typeof listaDati === 'object') {
+      Object.entries(listaDati).forEach(([k, v]) => {
+        const nk = estraiNomeOspiteDaChiave(k);
+        if (nk) attiviSet.add(nk);
+        const vn = normNomeOspiteKey(v?.nome || v?.n || '');
+        if (vn) attiviSet.add(vn);
+      });
+    }
+    if (Array.isArray(rawData?.liste?.listaospiti)) {
+      rawData.liste.listaospiti.forEach((o) => {
+        const on = normNomeOspiteKey(o?.nome || '');
+        if (on) attiviSet.add(on);
+      });
+    }
+
+    // 2. Nomi ospiti archiviati (dimessi o deceduti)
+    const archiviatiSet = new Set();
+    const archivioDati = rawData?.manuali?.archivioDati;
+    if (Array.isArray(archivioDati)) {
+      archivioDati.forEach((rec) => {
+        if (!rec || (rec.tipo !== 'dimesso' && rec.tipo !== 'decesso')) return;
+        const an = normNomeOspiteKey(rec.nome || '');
+        if (an && !attiviSet.has(an)) archiviatiSet.add(an);
+      });
+    }
+
+    // 3. Cerca tutte le schede terapie, saltando eventuali rami di archivio/storico
+    const ospitiTrovati = [];
+    const cercaProfondo = (obj, path = '') => {
+      if (!obj || typeof obj !== 'object') return;
+      if (
+        (obj.grid && (Array.isArray(obj.grid.f) || Array.isArray(obj.grid.r))) ||
+        (obj.s && typeof obj.s === 'object' && !Array.isArray(obj.s))
+      ) {
+        ospitiTrovati.push({ key: path, data: obj });
+        return;
+      }
+      Object.entries(obj).forEach(([k, v]) => {
+        if (k === 'grid' || k === 'archivioDati' || k === 'archivio' || k === 'storico') return;
+        if (v && typeof v === 'object' && !Array.isArray(v)) {
+          cercaProfondo(v, k);
+        }
+      });
+    };
+
+    cercaProfondo(rawData);
+
+    ospitiTrovati.forEach(({ key, data: val }) => {
+      const nomeOsp = estraiNomeOspiteDaChiave(key);
+      if (nomeOsp && archiviatiSet.has(nomeOsp)) return;
+
+      ospitiAttiviLetti++;
+
+      const registraNome = (nRaw, dRaw) => {
+        const testo = `${String(nRaw || '').trim()} ${String(dRaw || '').trim()}`.trim();
+        if (!testo) return;
+        const rawLow = testo.toLowerCase();
+        const stdLow = String(formattaNomeStandard(testo) || '').toLowerCase();
+        nomiFarmaciAttivi.push({
+          raw: rawLow,
+          std: stdLow,
+          dosRaw: normDosaggioConfronto(rawLow),
+          dosStd: normDosaggioConfronto(stdLow)
+        });
+      };
+
+      const hasGrid = val.grid && (Array.isArray(val.grid.f) || Array.isArray(val.grid.r));
+      if (hasGrid) {
+        // Include sia Fronte (f) sia Retro (r) COMPRESE le righe S.O. per evitare falsi allarmi su farmaci al bisogno
+        const tutteRighe = [...(val.grid.f || []), ...(val.grid.r || [])];
+        tutteRighe.forEach((item) => {
+          if (!item || item.k !== 'd' || !item.n || !String(item.n).trim()) return;
+          if (isTerapiaScaduta(item.f)) return;
+          registraNome(item.n, item.d);
+        });
+      } else if (val.s && typeof val.s === 'object') {
+        Object.values(val.s).forEach((arr) => {
+          if (!Array.isArray(arr)) return;
+          arr.forEach((item) => {
+            if (!item || item.b === 1 || !item.n || !String(item.n).trim()) return;
+            if (isTerapiaScaduta(item.f)) return;
+            registraNome(item.n, item.d);
+          });
+        });
+      }
+    });
+  });
+
+  // Sicurezza assoluta: se non è stato letto nessun ospite attivo (offline/errore), non segnala falsi allarmi
+  if (ospitiAttiviLetti === 0) return [];
+
+  const nonInUso = [];
+
+  medications.forEach((med) => {
+    if (!med || med.category !== 'farmaco' || med.hidden) return;
+
+    const qPT = Number(med.qty_pt) || 0;
+    const q1 = Number(med.qty_1) || 0;
+    const q2 = Number(med.qty_2) || 0;
+    const q3 = Number(med.qty_3) || 0;
+    const qPL = Number(med.qty_pl) || 0;
+    const totScatole = qPT + q1 + q2 + q3 + qPL;
+    if (totScatole <= 0) return;
+
+    const tokensPa = estraiTokensNome(med.active_ingredient);
+    const tokensNc = estraiTokensNome(med.commercial_name);
+    const tokensTutti = [...tokensPa, ...tokensNc];
+    if (tokensTutti.length === 0) return;
+
+    const dosRaw = String(med.dosage || '').trim();
+    const dosClean = dosRaw && dosRaw !== '—' ? normDosaggioConfronto(dosRaw) : '';
+    const dosRegex = dosClean
+      ? new RegExp(`(^|[^0-9.])${escapeRx(dosClean)}(?![0-9/])`, 'i')
+      : null;
+
+    const ancoraUsato = nomiFarmaciAttivi.some((f) => {
+      const matchNome = tokensTutti.some(
+        (tok) => f.raw.includes(tok) || (f.std && f.std.includes(tok))
+      );
+      if (!matchNome) return false;
+      if (!dosRegex) return true;
+      return dosRegex.test(f.dosRaw) || dosRegex.test(f.dosStd);
+    });
+
+    if (!ancoraUsato) {
+      const pianiConScorte = [];
+      if (qPT > 0) pianiConScorte.push(`PT: ${qPT}`);
+      if (q1 > 0) pianiConScorte.push(`P1: ${q1}`);
+      if (q2 > 0) pianiConScorte.push(`P2: ${q2}`);
+      if (q3 > 0) pianiConScorte.push(`P3: ${q3}`);
+      if (qPL > 0) pianiConScorte.push(`PL: ${qPL}`);
+
+      nonInUso.push({
+        id: med.id,
+        med,
+        farmaco: med.active_ingredient || med.commercial_name || '',
+        nomeCommerciale: med.commercial_name && med.commercial_name !== '—' ? med.commercial_name : '',
+        dosaggio: dosRaw && dosRaw !== '—' ? dosRaw : '',
+        tipo: med.item_type || '',
+        totScatole,
+        pianiLabel: pianiConScorte.join(' · ')
+      });
+    }
+  });
+
+  nonInUso.sort((a, b) => a.farmaco.localeCompare(b.farmaco, 'it', { sensitivity: 'base' }));
+  return nonInUso;
+}
