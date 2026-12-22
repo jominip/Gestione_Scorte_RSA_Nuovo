@@ -728,16 +728,28 @@ if (fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome)) {
                         const isExpanded = expandedDrug === item.principioAttivo;
                         const packSize = getPackSize(item.principioAttivo, item.unita);
 
-                        // Calcolo Scatole per ogni singolo piano
-                        const scPT = Math.ceil((item.piani?.PT || 0) / packSize);
-                        const sc1 = Math.ceil((item.piani?.['1'] || 0) / packSize);
-                        const sc2 = Math.ceil((item.piani?.['2'] || 0) / packSize);
-                        const sc3 = Math.ceil((item.piani?.['3'] || 0) / packSize);
-                        const scPL = Math.ceil((item.piani?.PL || 0) / packSize);
+                        // Regola A: scatole intere separate per piano e per regime (quadratura totale garantita)
+                        const accPT = Math.ceil((item.pianiAcc?.PT || 0) / packSize);
+                        const acc1 = Math.ceil((item.pianiAcc?.['1'] || 0) / packSize);
+                        const acc2 = Math.ceil((item.pianiAcc?.['2'] || 0) / packSize);
+                        const acc3 = Math.ceil((item.pianiAcc?.['3'] || 0) / packSize);
+                        const accPL = Math.ceil((item.pianiAcc?.PL || 0) / packSize);
 
-                        const scTot = Math.ceil((item.fabbisognoTotale || 0) / packSize);
-                        const scACC = Math.ceil((item.fabbisognoACC || 0) / packSize);
-                        const scNonACC = Math.ceil((item.fabbisognoNonACC || 0) / packSize);
+                        const nonPT = Math.ceil((item.pianiNonAcc?.PT || 0) / packSize);
+                        const non1 = Math.ceil((item.pianiNonAcc?.['1'] || 0) / packSize);
+                        const non2 = Math.ceil((item.pianiNonAcc?.['2'] || 0) / packSize);
+                        const non3 = Math.ceil((item.pianiNonAcc?.['3'] || 0) / packSize);
+                        const nonPL = Math.ceil((item.pianiNonAcc?.PL || 0) / packSize);
+
+                        const scPT = accPT + nonPT;
+                        const sc1 = acc1 + non1;
+                        const sc2 = acc2 + non2;
+                        const sc3 = acc3 + non3;
+                        const scPL = accPL + nonPL;
+
+                        const scACC = accPT + acc1 + acc2 + acc3 + accPL;
+                        const scNonACC = nonPT + non1 + non2 + non3 + nonPL;
+                        const scTot = scPT + sc1 + sc2 + sc3 + scPL;
 
                         return (
                           <React.Fragment key={`${gruppo.id}-${index}`}>
