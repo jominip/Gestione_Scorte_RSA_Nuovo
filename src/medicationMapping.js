@@ -8,18 +8,19 @@ export function normalizeDrugName(name) {
     .replace(/\s+/g, ' ');
 }
 
-// Funzione di formattazione: Nome/Tipo in MAIUSCOLO, Dosaggio numerico, Unità in minuscolo
+// Funzione di formattazione: Nome/Tipo in MAIUSCOLO, Dosaggio numerico preservato per separare i farmaci, Unità in minuscolo
 export function formattaNomeStandard(nome) {
   if (!nome || typeof nome !== 'string') return '';
   let f = nome.trim().toUpperCase();
 
   // Tipo / Forma farmaceutica standard in MAIUSCOLO
-  f = f.replace(/\bCOMPRESSE\b|\bCOMPRESSA\b/g, 'CP');
-  f = f.replace(/\bGOCCE\b/g, 'GTT');
+  f = f.replace(/\bCOMPRESSE\b|\bCOMPRESSA\b|\bCPR\b|\bCPS\b|\bCAPSULE\b|\bCAPSULA\b/g, 'CP');
+  f = f.replace(/\bGOCCE\b|\bGT\b/g, 'GTT');
   f = f.replace(/\bFLACONI\b|\bFLACONE\b/g, 'FL');
   f = f.replace(/\bFIALE\b|\bFIALA\b/g, 'F');
   f = f.replace(/\bCEROTTI\b|\bCEROTTO\b/g, 'CER');
   f = f.replace(/\bCER\.\b/g, 'CER');
+  f = f.replace(/\bBUSTINE\b|\bBUSTINA\b|\bSACHET\b/g, 'BUST');
 
   // Unità combinate con UI (es. 100 UI/ML -> 100u.i./ml)
   f = f.replace(/(\d+(?:[.,+]\d+)*)\s*(?:U\.?I\.?|UI)\s*\/\s*(ML)\b/gi, '$1u.i./ml');
