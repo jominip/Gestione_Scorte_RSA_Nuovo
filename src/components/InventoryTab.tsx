@@ -456,10 +456,15 @@ export default function InventoryTab({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [lastChanges, setLastChanges] = useState<{ [key: string]: { diff: number; type: 'carico' | 'scarico' } }>({});
 
-  // --- STATO AVVISI DISTRIBUZIONE PIANI (PT, 1, 2, 3 - Magazzino PL) ---
+// --- STATO AVVISI DISTRIBUZIONE PIANI (PT, 1, 2, 3 - Magazzino PL) ---
   const [avvisoChiuso, setAvvisoChiuso] = useState<boolean>(() => getStatoConfermaDistribuzione());
   const [avvisiCritici, setAvvisiCritici] = useState<any[]>([]);
   const [showDettaglioModal, setShowDettaglioModal] = useState<boolean>(false);
+
+  // --- STATO AVVISI FARMACI "NON IN USO" (0 ospiti attivi) ---
+  const [nonInUsoAvvisi, setNonInUsoAvvisi] = useState<any[]>([]);
+  const [idsNonInUsoConfermati, setIdsNonInUsoConfermati] = useState<string[]>(() => getIdsConfermatiNonInUso());
+  const [showNonInUsoModal, setShowNonInUsoModal] = useState<boolean>(false);
 
   useEffect(() => {
     if (category !== 'farmaco') return;
@@ -472,9 +477,12 @@ export default function InventoryTab({
 
         const resDistribuzione = calcolaDistribuzionePianiCompleta(medications, res.data);
         const tuttiGliAvvisi = [...resDistribuzione.avvisiQuindicinali, ...resDistribuzione.avvisiMensili];
+        const daSpostare = calcolaFarmaciNonInUso(medications, res.data);
 
         if (isMounted) {
           setAvvisiCritici(tuttiGliAvvisi);
+          setNonInUsoAvvisi(daSpostare);
+          setIdsNonInUsoConfermati(getIdsConfermatiNonInUso());
           // Rilegge lo stato di conferma (se siamo in un nuovo ciclo quindicinale/mensile si riattiva)
           setAvvisoChiuso(getStatoConfermaDistribuzione());
         }
@@ -491,6 +499,18 @@ export default function InventoryTab({
     salvaConfermaDistribuzione();
     setAvvisoChiuso(true);
     setShowDettaglioModal(false);
+  };
+
+  const nonInUsoDaMostrare = useMemo(
+    () => nonInUsoAvvisi.filter((item) => !idsNonInUsoConfermati.includes(item.id)),
+    [nonInUsoAvvisi, idsNonInUsoConfermati]
+  );
+
+  const handleConfermaNonInUso = () => {
+    const tuttiIds = nonInUsoAvvisi.map((item) => item.id);
+    salvaConfermaNonInUso(tuttiIds);
+    setIdsNonInUsoConfermati(tuttiIds);
+    setShowNonInUsoModal(false);
   };
 
   // Stati per la sicurezza PIN
