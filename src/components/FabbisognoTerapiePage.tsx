@@ -814,34 +814,76 @@ if (fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome)) {
                         </td>
                       </tr>
 
-                      {/* Farmaci della Categoria in Ordine Alfabetico */}
+{/* Farmaci della Categoria in Ordine Alfabetico */}
                       {gruppo.items.map((item, index) => {
                         const isExpanded = expandedDrug === item.principioAttivo;
                         const packSize = getPackSize(item.principioAttivo, item.unita);
 
-                        // Regola A: scatole intere separate per piano e per regime (quadratura totale garantita)
-                        const accPT = Math.ceil((item.pianiAcc?.PT || 0) / packSize);
-                        const acc1 = Math.ceil((item.pianiAcc?.['1'] || 0) / packSize);
-                        const acc2 = Math.ceil((item.pianiAcc?.['2'] || 0) / packSize);
-                        const acc3 = Math.ceil((item.pianiAcc?.['3'] || 0) / packSize);
-                        const accPL = Math.ceil((item.pianiAcc?.PL || 0) / packSize);
+                        // Calcoli automatici base (Regola A)
+                        const cAccPT = Math.ceil((item.pianiAcc?.PT || 0) / packSize);
+                        const cAcc1 = Math.ceil((item.pianiAcc?.['1'] || 0) / packSize);
+                        const cAcc2 = Math.ceil((item.pianiAcc?.['2'] || 0) / packSize);
+                        const cAcc3 = Math.ceil((item.pianiAcc?.['3'] || 0) / packSize);
+                        const cAccPL = Math.ceil((item.pianiAcc?.PL || 0) / packSize);
 
-                        const nonPT = Math.ceil((item.pianiNonAcc?.PT || 0) / packSize);
-                        const non1 = Math.ceil((item.pianiNonAcc?.['1'] || 0) / packSize);
-                        const non2 = Math.ceil((item.pianiNonAcc?.['2'] || 0) / packSize);
-                        const non3 = Math.ceil((item.pianiNonAcc?.['3'] || 0) / packSize);
-                        const nonPL = Math.ceil((item.pianiNonAcc?.PL || 0) / packSize);
+                        const cNonPT = Math.ceil((item.pianiNonAcc?.PT || 0) / packSize);
+                        const cNon1 = Math.ceil((item.pianiNonAcc?.['1'] || 0) / packSize);
+                        const cNon2 = Math.ceil((item.pianiNonAcc?.['2'] || 0) / packSize);
+                        const cNon3 = Math.ceil((item.pianiNonAcc?.['3'] || 0) / packSize);
+                        const cNonPL = Math.ceil((item.pianiNonAcc?.PL || 0) / packSize);
 
-                        const scPT = accPT + nonPT;
-                        const sc1 = acc1 + non1;
-                        const sc2 = acc2 + non2;
-                        const sc3 = acc3 + non3;
-                        const scPL = accPL + nonPL;
+                        // Applicazione override per singolo piano (se impostato manualmente dall'operatore)
+                        const scatoleOverrides = manualOverrides[item.principioAttivo]?.scatolePiani || {};
 
-                        const scACC = accPT + acc1 + acc2 + acc3 + accPL;
-                        const scNonACC = nonPT + non1 + non2 + non3 + nonPL;
+                        const risolviPiano = (calcAcc: number, calcNon: number, pianoKey: string) => {
+                          const overrideVal = scatoleOverrides[pianoKey];
+                          const hasPlanOverride = typeof overrideVal === 'number';
+                          const totCalc = calcAcc + calcNon;
+                          const totSc = hasPlanOverride ? overrideVal : totCalc;
+
+                          let accFinal = calcAcc;
+                          let nonFinal = calcNon;
+
+                          if (hasPlanOverride) {
+                            if (totCalc > 0) {
+                              const ratio = calcAcc / totCalc;
+                              accFinal = Math.round(overrideVal * ratio);
+                              nonFinal = overrideVal - accFinal;
+                            } else {
+                              if ((item.fabbisognoACC || 0) > 0 && (item.fabbisognoNonACC || 0) === 0) {
+                                accFinal = overrideVal;
+                                nonFinal = 0;
+                              } else {
+                                nonFinal = overrideVal;
+                                accFinal = 0;
+                              }
+                            }
+                          }
+                          return { sc: totSc, acc: accFinal, non: nonFinal, isOverridden: hasPlanOverride, totCalc };
+                        };
+
+                        const pPT = risolviPiano(cAccPT, cNonPT, 'PT');
+                        const p1 = risolviPiano(cAcc1, cNon1, '1');
+                        const p2 = risolviPiano(cAcc2, cNon2, '2');
+                        const p3 = risolviPiano(cAcc3, cNon3, '3');
+                        const pPL = risolviPiano(cAccPL, cNonPL, 'PL');
+
+                        const scPT = pPT.sc;
+                        const sc1 = p1.sc;
+                        const sc2 = p2.sc;
+                        const sc3 = p3.sc;
+                        const scPL = pPL.sc;
+
+                        const scACC = pPT.acc + p1.acc + p2.acc + p3.acc + pPL.acc;
+                        const scNonACC = pPT.non + p1.non + p2.non + p3.non + pPL.non;
                         const scTot = scPT + sc1 + sc2 + sc3 + scPL;
-const hasOverride = Boolean(manualOverrides[item.principioAttivo]);
+
+                        const overrideData = manualOverrides[item.principioAttivo];
+                        const hasOverride = Boolean(
+                          overrideData?.categoria ||
+                          overrideData?.packSize ||
+                          (overrideData?.scatolePiani && Object.keys(overrideData.scatolePiani).length > 0)
+                        );
 
                         return (
                           <React.Fragment key={`${gruppo.id}-${index}`}>
@@ -872,7 +914,7 @@ const hasOverride = Boolean(manualOverrides[item.principioAttivo]);
                                         type="button"
                                         onClick={() => resetOverride(item.principioAttivo)}
                                         className="p-1 text-slate-400 hover:text-red-500 rounded transition-colors"
-                                        title="Ripristina valori automatici"
+                                        title="Ripristina valori automatici (categoria, pezzi e scatole)"
                                       >
                                         <RotateCcw className="h-3 w-3" />
                                       </button>
@@ -902,21 +944,37 @@ const hasOverride = Boolean(manualOverrides[item.principioAttivo]);
                                   title="Pezzi per scatola (modifica e salva per sempre)"
                                 />
                               </td>
-<td className={`px-3 py-3 text-center font-bold ${scPT > 0 ? 'text-slate-900 bg-slate-50' : 'text-slate-300'}`}>
-                            {scPT > 0 ? `${scPT} SC` : '—'}
-                          </td>
-                          <td className={`px-3 py-3 text-center font-bold ${sc1 > 0 ? 'text-slate-900 bg-slate-50' : 'text-slate-300'}`}>
-                            {sc1 > 0 ? `${sc1} SC` : '—'}
-                          </td>
-                          <td className={`px-3 py-3 text-center font-bold ${sc2 > 0 ? 'text-slate-900 bg-slate-50' : 'text-slate-300'}`}>
-                            {sc2 > 0 ? `${sc2} SC` : '—'}
-                          </td>
-                          <td className={`px-3 py-3 text-center font-bold ${sc3 > 0 ? 'text-slate-900 bg-slate-50' : 'text-slate-300'}`}>
-                            {sc3 > 0 ? `${sc3} SC` : '—'}
-                          </td>
-                          <td className={`px-3 py-3 text-center font-bold ${scPL > 0 ? 'text-slate-900 bg-slate-50' : 'text-slate-300'}`}>
-                            {scPL > 0 ? `${scPL} SC` : '—'}
-                          </td>
+
+                              {/* Colonne Scatole per Piano modificabili con salvataggio permanente */}
+                              {[
+                                { piano: 'PT', data: pPT },
+                                { piano: '1', data: p1 },
+                                { piano: '2', data: p2 },
+                                { piano: '3', data: p3 },
+                                { piano: 'PL', data: pPL },
+                              ].map(({ piano, data }) => (
+                                <td key={piano} className="px-1.5 py-2.5 text-center">
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    max="999"
+                                    value={data.sc > 0 ? data.sc : ''}
+                                    placeholder="—"
+                                    onChange={(e) => {
+                                      const val = e.target.value === '' ? null : parseInt(e.target.value, 10);
+                                      aggiornaScatolePiano(item.principioAttivo, piano, val);
+                                    }}
+                                    className={`w-11 text-center font-bold text-xs py-0.5 px-0.5 rounded border transition-colors ${
+                                      data.isOverridden
+                                        ? 'border-teal-500 bg-teal-50 text-teal-900 font-black ring-1 ring-teal-400 shadow-xs'
+                                        : data.sc > 0
+                                        ? 'border-transparent hover:border-slate-300 bg-transparent text-slate-900 focus:bg-white focus:border-teal-500'
+                                        : 'border-transparent hover:border-slate-200 bg-transparent text-slate-300 placeholder:text-slate-300 focus:bg-white focus:border-teal-500'
+                                    }`}
+                                    title={`Piano ${piano}: ${data.sc} SC (calcolo automatico: ${data.totCalc} SC). Clicca per modificare e salvare.`}
+                                  />
+                                </td>
+                              ))}
                           <td className="px-4 py-3 text-center font-black text-teal-700 bg-teal-50/60 text-sm">
                             {scTot} SC
                           </td>
