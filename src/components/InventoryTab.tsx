@@ -1543,6 +1543,158 @@ const handleMoveToNonInUso = async () => {
         </div>
       )}
 
+      {/* BANNER FARMACI NON IN USO (0 OSPITI ATTIVI — DIMISSIONI, DECESSI, SOSPENSIONI) */}
+      {category === 'farmaco' && nonInUsoDaMostrare.length > 0 && (
+        <div className="no-print bg-rose-50 border-2 border-rose-300 rounded-2xl p-4 shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="p-2 bg-rose-100 text-rose-800 rounded-xl shrink-0 mt-0.5">
+                <FolderInput className="h-5 w-5" />
+              </div>
+              <div>
+                <h4 className="text-sm font-bold text-rose-950 flex items-center gap-2 flex-wrap">
+                  <span>Farmaci da verificare / spostare in &quot;Non in uso&quot;</span>
+                  <span className="bg-rose-200 text-rose-900 text-xs px-2 py-0.5 rounded-full font-extrabold">
+                    {nonInUsoDaMostrare.length}
+                  </span>
+                </h4>
+                <p className="text-xs text-rose-800 mt-0.5 leading-relaxed">
+                  Questi farmaci hanno scatole in Armadio ma non risultano prescritti ad alcun ospite attivo
+                  (dimissione, decesso, sospensione o terapia terminata). Spostali in &quot;Non in uso&quot; indicando la scadenza MM/AA.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+              <button
+                type="button"
+                onClick={() => setShowNonInUsoModal(true)}
+                className="btn-secondary text-xs bg-white hover:bg-slate-50 border-rose-300 text-rose-900 shadow-sm"
+              >
+                📋 Vedi elenco ({nonInUsoDaMostrare.length})
+              </button>
+              <button
+                type="button"
+                onClick={handleConfermaNonInUso}
+                className="btn-primary text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm"
+                title="Conferma presa visione (ricompare se un nuovo farmaco scende a 0 ospiti)"
+              >
+                ✓ Ho preso visione / OK
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODALE ELENCO FARMACI NON IN USO */}
+      {showNonInUsoModal && (
+        <div className="no-print fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full p-6 space-y-4 max-h-[85vh] flex flex-col border border-slate-200">
+            <div className="flex items-center justify-between border-b pb-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Farmaci non più in uso da nessun ospite attivo
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Controllati tutti i fogli terapie attivi (incluse righe S.O.; esclusi ospiti dimessi/deceduti e righe con data fine scaduta).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowNonInUsoModal(false)}
+                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="overflow-auto flex-1 border border-slate-100 rounded-xl">
+              <table className="w-full text-xs text-left border-collapse">
+                <thead className="bg-slate-50 sticky top-0 border-b border-slate-200 font-semibold text-slate-700">
+                  <tr>
+                    <th className="px-3 py-2">Farmaco / Dosaggio</th>
+                    <th className="px-3 py-2 text-center">Totale</th>
+                    <th className="px-3 py-2">Piani con scatole</th>
+                    <th className="px-3 py-2 text-right">Azione</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {nonInUsoAvvisi.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="px-3 py-6 text-center text-slate-400">
+                        Nessun farmaco da spostare.
+                      </td>
+                    </tr>
+                  ) : (
+                    nonInUsoAvvisi.map((item) => (
+                      <tr key={item.id} className="hover:bg-slate-50 transition-colors">
+                        <td className="px-3 py-2">
+                          <div className="font-bold text-slate-900">{item.farmaco}</div>
+                          <div className="text-[11px] text-slate-500">
+                            {[item.dosaggio, item.tipo, item.nomeCommerciale].filter(Boolean).join(' · ')}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2 text-center font-bold text-rose-700">
+                          {item.totScatole} sc
+                        </td>
+                        <td className="px-3 py-2 font-medium text-slate-700">
+                          {item.pianiLabel}
+                        </td>
+                        <td className="px-3 py-2 text-right">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!isUnlocked) {
+                                setShowNonInUsoModal(false);
+                                setShowPinModal(true);
+                                return;
+                              }
+                              const primoConScorte = FLOORS.find((f) => (item.med[f.key] || 0) > 0);
+                              const keyPiano = primoConScorte ? primoConScorte.key : 'qty_pt';
+                              setMoveError('');
+                              setMoveFrom(keyPiano);
+                              setMoveQty(String(primoConScorte ? item.med[keyPiano] : 1));
+                              setMoveScad('');
+                              setShowNonInUsoModal(false);
+                              setMoveNonInUso(item.med);
+                            }}
+                            className="btn-secondary text-[11px] py-1 px-2.5 bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100 whitespace-nowrap"
+                          >
+                            Sposta in Non in uso
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t">
+              <span className="text-[11px] text-slate-500">
+                Se un farmaco va tenuto come scorta libera, premi &quot;✓ Ho preso visione / OK&quot;.
+              </span>
+              <div className="flex items-center gap-2 self-end">
+                <button
+                  type="button"
+                  onClick={() => setShowNonInUsoModal(false)}
+                  className="btn-secondary text-xs"
+                >
+                  Chiudi finestra
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfermaNonInUso}
+                  className="btn-primary text-xs bg-emerald-600 hover:bg-emerald-700 font-bold"
+                >
+                  ✓ Ho preso visione / OK
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="printable-inventory-section space-y-3">
         <div className="no-print flex items-center justify-between">
           <h2 className="text-lg font-bold text-slate-900">
