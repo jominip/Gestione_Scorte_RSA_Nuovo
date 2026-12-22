@@ -184,7 +184,9 @@ const overrides = getStoredOverrides();
           const cTot = Math.ceil(giorniPeriodo / 3);
           return { scatole: Math.ceil(cTot / pack), packSize: pack, fabbisogno: cTot };
         }
-        const cTot = qNum * giorniPeriodo;
+        // In RSA un cerotto giornaliero è 1/die (max 2). Se qNum > 2 è un refuso/orario in q
+        const cerGiorno = qNum > 2 ? 1 : (qNum || 1);
+        const cTot = cerGiorno * giorniPeriodo;
         return { scatole: Math.ceil(cTot / pack), packSize: pack, fabbisogno: cTot };
       }
 
