@@ -480,38 +480,44 @@ if (fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome)) {
     return true;
   });
 
-  // Classificazione in gruppi dell'Armadio Farmacia
+// Classificazione in gruppi dell'Armadio Farmacia
   const getCategoriaFarmaco = (item: any) => {
+    // 0. Priorità assoluta ad eventuale spostamento manuale salvato
+    const overrideCat = manualOverrides[item.principioAttivo]?.categoria;
+    if (overrideCat && CATEGORIE_CONFIG[overrideCat]) {
+      return CATEGORIE_CONFIG[overrideCat];
+    }
+
     const nome = (item.principioAttivo || '').toUpperCase();
     const unita = (item.unita || '').toLowerCase();
 
     if (nome.includes('BUST') || nome.includes('SACHET') || nome.includes('POLV')) {
-      return { id: 'BUSTINE', label: 'Bustine & Polveri', icon: '📦', ordine: 3 };
+      return CATEGORIE_CONFIG.BUSTINE;
     }
     if (
       nome.includes('GTT') || nome.includes('GOCCE') || nome.includes('SCIR') || nome.includes('SOLUZIONE') ||
       /\bSCI\.?(?:\s|$)|\bSOL\.(?:\s|$)|\bSOSP|LATTULOSIO|LATTULAC|PORTOLAC|DUPHALAC|LAEVOLAC/i.test(nome)
     ) {
-      return { id: 'GOCCE', label: 'Gocce & Sciroppi', icon: '💧', ordine: 2 };
+      return CATEGORIE_CONFIG.GOCCE;
     }
     if (
       /\bFIAL[AE]\b|\bFL\b/.test(nome) || unita === 'fiale' || unita === 'penne' || unita === 'fl' ||
       /INSULINA|CLEXANE|ENOXAPARINA|SOLOSTAR|TRESIBA|LANTUS|HUMALOG|NOVORAPID/i.test(nome)
     ) {
-      return { id: 'INIETTABILI', label: 'Fiale, Flaconi & Insuline', icon: '💉', ordine: 4 };
+      return CATEGORIE_CONFIG.INIETTABILI;
     }
     // I cerotti vanno nella sezione Altro (non in compresse)
     if (nome.includes('CER') || nome.includes('CEROTT') || unita === 'cer') {
-      return { id: 'ALTRO', label: 'Altro (Cerotti, Inalatori, Presidi)', icon: '🩹', ordine: 5 };
+      return CATEGORIE_CONFIG.ALTRO;
     }
 
     if (nome.includes('CP') || nome.includes('CPR') || nome.includes('CPS') || nome.includes('CAPS') || unita === 'cp') {
-      return { id: 'COMPRESSE', label: 'Compresse & Capsule', icon: '💊', ordine: 1 };
+      return CATEGORIE_CONFIG.COMPRESSE;
     }
-    return { id: 'ALTRO', label: 'Altro (Cerotti, Inalatori, Presidi)', icon: '🩹', ordine: 5 };
+    return CATEGORIE_CONFIG.ALTRO;
   };
 
-  // Raggruppamento e ordinamento alfabetico A-Z
+  // Raggruppamento e ordinamento alfabetico A-Z (reattivo agli override manuali)
   const gruppiFarmaci = React.useMemo(() => {
     const map = new Map<string, { id: string; label: string; icon: string; ordine: number; items: any[] }>();
 
@@ -530,7 +536,7 @@ if (fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome)) {
 
     // Ordina i gruppi (Compresse -> Gocce -> Bustine -> Iniezioni -> Altro)
     return Array.from(map.values()).sort((a, b) => a.ordine - b.ordine);
-  }, [listaFiltrata]);
+  }, [listaFiltrata, manualOverrides]);
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-50 overflow-y-auto">
