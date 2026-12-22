@@ -76,9 +76,14 @@ export type Medication = {
   qty_pl: number;         // <-- Aggiunto
   category: string;
   hidden: boolean;
-  targ_acc?: number;      // <-- Accreditato
+ targ_acc?: number;      // <-- Accreditato
   targ_non_acc?: number;  // <-- Non accreditato
   order_qty?: number;     // <-- Scatole da ordinare (presidi)
+  is_ordered?: boolean;
+  ordered_acc?: number;
+  ordered_non_acc?: number;
+  section?: string;
+  prontuario_key?: string;
   created_at: string;
   updated_at?: string;    // <-- Ultimo aggiornamento
 };
@@ -100,6 +105,11 @@ export type MedicationInsert = {
   targ_acc?: number;      // <-- Accreditato
   targ_non_acc?: number;  // <-- Non accreditato
   order_qty?: number;     // <-- Scatole da ordinare (presidi)
+  is_ordered?: boolean;
+  ordered_acc?: number;
+  ordered_non_acc?: number;
+  section?: string;
+  prontuario_key?: string;
   updated_at?: string;
 };
 
@@ -119,6 +129,11 @@ export type MedicationUpdate = {
   targ_acc?: number;      // <-- Accreditato
   targ_non_acc?: number;  // <-- Non accreditato
   order_qty?: number;     // <-- Scatole da ordinare (presidi)
+  is_ordered?: boolean;
+  ordered_acc?: number;
+  ordered_non_acc?: number;
+  section?: string;
+  prontuario_key?: string;
   updated_at?: string;
 };
 
