@@ -4,6 +4,7 @@ import {
   totalQty,
   ITEM_TYPES,
   isBelowThreshold,
+  getOrderDeficit,
   supabase,
 } from '@/lib/supabase';
 import { exportMedicationsExcel } from '@/lib/excel';
@@ -20,6 +21,7 @@ import {
   calcolaFarmaciNonInUso,
   getIdsConfermatiNonInUso,
   salvaConfermaNonInUso,
+  calcolaOrdiniDaGiacenza,
 } from '../distributionAlerts';
 
 const ADMIN_PIN = '1234'; // Puoi cambiare questo PIN quando vuoi
