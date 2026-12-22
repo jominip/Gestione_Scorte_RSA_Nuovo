@@ -34,17 +34,17 @@ export function formattaNomeStandard(nome) {
   // Unità Internazionali in minuscolo (es. 4000 UI, 25.000 U.I., 50000UI.)
   f = f.replace(/(\d+(?:[.,+]\d+)*)\s*(?:U\.I\.|U\.I|UI\.|UI)\b/gi, '$1u.i.');
 
-// Pulizia di sicurezza: elimina qualsiasi doppio punto residuo (.. -> .)
-  f = f.replace(/\.{2,}/g, '.');
-
-  // Standardizza Dibase e Vitamina D con il punto delle migliaia: 10.000u.i., 25.000u.i., 50.000u.i., 100.000u.i.
+// Standardizza Dibase e Vitamina D con il punto delle migliaia: 10.000u.i., 25.000u.i., 50.000u.i., 100.000u.i.
   f = f.replace(/\b10[.]?000\s*(?:u\.?i\.?|ui)?\b/gi, '10.000u.i.');
   f = f.replace(/\b25[.]?000\s*(?:u\.?i\.?|ui)?\b/gi, '25.000u.i.');
   f = f.replace(/\b50[.]?000\s*(?:u\.?i\.?|ui)?\b/gi, '50.000u.i.');
   f = f.replace(/\b100[.]?000\s*(?:u\.?i\.?|ui)?\b/gi, '100.000u.i.');
 
-  // Rimuove note posologiche tra parentesi dal nome del farmaco (es. "(SABATO)", "(2V AL MESE)", "(1 VOLTA AL MESE)")
-  f = f.replace(/\s*\([^)]*(?:MESE|SETT|LUNED|MARTED|MERCOLED|GIOVED|VENERD|SABATO|DOMENICA|VOLT)[^)]*\)/gi, '');
+  // Pulizia di sicurezza: elimina qualsiasi doppio punto residuo (es. u.i.. -> u.i.)
+  f = f.replace(/\.{2,}/g, '.');
+
+  // Rimuove note posologiche tra parentesi dal nome del farmaco (es. "(SABATO)", "(GG ALTERNI)", "(DAL LUN AL GIO)")
+  f = f.replace(/\s*\([^)]*(?:MESE|SETT|LUNED|MARTED|MERCOLED|GIOVED|VENERD|SABATO|DOMENICA|VOLT|ALTERN|\bLUN\b|\bMAR\b|\bMER\b|\bGIO\b|\bVEN\b|\bSAB\b|\bDOM\b)[^)]*\)/gi, '');
 
   // Pulisce indicazioni tipo "1FL" o "1 FL" attaccate al nome trasformandole in forma F
   f = f.replace(/\b1\s*(FL|F)\b/gi, 'F');
