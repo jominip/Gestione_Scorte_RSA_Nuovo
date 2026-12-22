@@ -463,10 +463,22 @@ export default function InventoryTab({
   const [avvisiCritici, setAvvisiCritici] = useState<any[]>([]);
   const [showDettaglioModal, setShowDettaglioModal] = useState<boolean>(false);
 
-  // --- STATO AVVISI FARMACI "NON IN USO" (0 ospiti attivi) ---
+// --- STATO AVVISI FARMACI "NON IN USO" (0 ospiti attivi) ---
   const [nonInUsoAvvisi, setNonInUsoAvvisi] = useState<any[]>([]);
   const [idsNonInUsoConfermati, setIdsNonInUsoConfermati] = useState<string[]>(() => getIdsConfermatiNonInUso());
   const [showNonInUsoModal, setShowNonInUsoModal] = useState<boolean>(false);
+
+  // --- COLLEGAMENTO GIACENZA ARMADIO -> ORDINI ---
+  const [ordiniDaGiacenza, setOrdiniDaGiacenza] = useState<{
+    byId: Record<string, any>;
+    list: any[];
+    totalToOrder: number;
+    urgentCount: number;
+    matchedCount: number;
+  }>({ byId: {}, list: [], totalToOrder: 0, urgentCount: 0, matchedCount: 0 });
+  const [showDaOrdinareModal, setShowDaOrdinareModal] = useState<boolean>(false);
+  const [sendingOrders, setSendingOrders] = useState<boolean>(false);
+  const [orderActionMsg, setOrderActionMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (category !== 'farmaco') return;
@@ -480,10 +492,12 @@ export default function InventoryTab({
         const resDistribuzione = calcolaDistribuzionePianiCompleta(medications, res.data);
         const tuttiGliAvvisi = [...resDistribuzione.avvisiQuindicinali, ...resDistribuzione.avvisiMensili];
         const daSpostare = calcolaFarmaciNonInUso(medications, res.data);
+        const resOrdini = calcolaOrdiniDaGiacenza(medications, res.data);
 
         if (isMounted) {
           setAvvisiCritici(tuttiGliAvvisi);
           setNonInUsoAvvisi(daSpostare);
+          setOrdiniDaGiacenza(resOrdini);
           setIdsNonInUsoConfermati(getIdsConfermatiNonInUso());
           // Rilegge lo stato di conferma (se siamo in un nuovo ciclo quindicinale/mensile si riattiva)
           setAvvisoChiuso(getStatoConfermaDistribuzione());
