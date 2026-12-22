@@ -275,7 +275,9 @@ if (/clexane|enoxaparina|seledie|fraxiparina|innohep/i.test(nome)) {
       if (/72\s*h|3\s*giorn|ogni\s*3/i.test(nome) || fr === 'm10' || fr === 't3') {
         return { quantita_31gg: 10, unita: 'cer' }; // Cambio ogni 72h = 10 cerotti al mese
       }
-      return { quantita_31gg: qNum * 31, unita: 'cer' };
+      // In RSA un cerotto giornaliero è 1/die (max 2). Se qNum > 2 è un refuso/orario in q
+      const cerGiorno = qNum > 2 ? 1 : (qNum || 1);
+      return { quantita_31gg: cerGiorno * 31, unita: 'cer' };
     }
 
     // Lattulosio sciroppo (Prontuario: flacone 200 ml)
