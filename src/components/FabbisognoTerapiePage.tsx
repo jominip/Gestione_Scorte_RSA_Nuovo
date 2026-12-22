@@ -14,7 +14,8 @@ import {
   ChevronRight,
   Boxes,
   FileSpreadsheet,
-  Layers
+  Layers,
+  RotateCcw
 } from 'lucide-react';
 
 interface FabbisognoTerapiePageProps {
