@@ -523,7 +523,7 @@ if (fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome)) {
     }
     if (
       nome.includes('GTT') || nome.includes('GOCCE') || nome.includes('SCIR') || nome.includes('SOLUZIONE') ||
-      /\bSCI\.?(?:\s|$)|\bSOL\.(?:\s|$)|\bSOSP|LATTULOSIO|LATTULAC|PORTOLAC|DUPHALAC|LAEVOLAC/i.test(nome)
+      /\bSCI\.?(?:\s|$)|\bSOL\.(?:\s|$)|\bSOSP|\bCOLL(?:\.|\b)|COLLIR|OFTALM|LATTULOSIO|LATTULAC|PORTOLAC|DUPHALAC|LAEVOLAC/i.test(nome)
     ) {
       return CATEGORIE_CONFIG.GOCCE;
     }
