@@ -37,18 +37,18 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
   const [mediciGiorni, setMediciGiorni] = useState<number>(31);
   const [mediciError, setMediciError] = useState<string | null>(null);
 
-  // Categorie standard Armadio Farmacia
+// Categorie standard Armadio Farmacia
   const CATEGORIE_CONFIG: Record<string, { id: string; label: string; icon: string; ordine: number }> = {
     COMPRESSE: { id: 'COMPRESSE', label: 'Compresse & Capsule', icon: '💊', ordine: 1 },
-    GOCCE: { id: 'GOCCE', label: 'Gocce & Sciroppi', icon: '💧', ordine: 2 },
+    GOCCE: { id: 'GOCCE', label: 'Gocce, Colliri & Sciroppi', icon: '💧', ordine: 2 },
     BUSTINE: { id: 'BUSTINE', label: 'Bustine & Polveri', icon: '📦', ordine: 3 },
     INIETTABILI: { id: 'INIETTABILI', label: 'Fiale, Flaconi & Insuline', icon: '💉', ordine: 4 },
     ALTRO: { id: 'ALTRO', label: 'Altro (Cerotti, Inalatori, Presidi)', icon: '🩹', ordine: 5 },
   };
 
-  // Gestione Persistenza Override Manuali (Categoria e Pezzi per Scatola)
+  // Gestione Persistenza Override Manuali (Categoria, Pezzi/Scatola e Scatole Piani)
   const STORAGE_KEY = 'fabbisogno_manual_overrides_v1';
-  const [manualOverrides, setManualOverrides] = useState<Record<string, { categoria?: string; packSize?: number }>>(() => {
+  const [manualOverrides, setManualOverrides] = useState<Record<string, { categoria?: string; packSize?: number; scatolePiani?: Record<string, number> }>>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       return saved ? JSON.parse(saved) : {};
@@ -70,6 +70,31 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
         localStorage.setItem(STORAGE_KEY, JSON.stringify(nuovo));
       } catch (e) {
         console.error('Errore salvataggio override fabbisogno:', e);
+      }
+      return nuovo;
+    });
+  };
+
+  const aggiornaScatolePiano = (farmacoKey: string, piano: string, valore: number | null) => {
+    setManualOverrides(prev => {
+      const farmacoData = prev[farmacoKey] || {};
+      const pianiAttuali = { ...(farmacoData.scatolePiani || {}) };
+      if (valore === null || isNaN(valore) || valore < 0) {
+        delete pianiAttuali[piano];
+      } else {
+        pianiAttuali[piano] = valore;
+      }
+      const nuovo = {
+        ...prev,
+        [farmacoKey]: {
+          ...farmacoData,
+          scatolePiani: pianiAttuali
+        }
+      };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(nuovo));
+      } catch (e) {
+        console.error('Errore salvataggio override scatole piano:', e);
       }
       return nuovo;
     });
