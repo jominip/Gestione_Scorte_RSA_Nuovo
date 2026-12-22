@@ -393,6 +393,38 @@ if (fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome)) {
         if (!rawData || typeof rawData !== 'object') return;
         setRawStato(rawData); // Salviamo lo stato grezzo per i medici di base
 
+        const normNome = (s: any) => String(s || '').trim().toUpperCase().replace(/\s+/g, ' ');
+        const nomeDaChiave = (ch: string) => {
+          const s = String(ch || '').trim();
+          return /^[0-3][_|]/.test(s) ? normNome(s.slice(2)) : normNome(s);
+        };
+
+        const attiviSet = new Set<string>();
+        const listaDatiObj = rawData?.liste?.listaDati || rawData?.manuali?.listaDati || {};
+        if (listaDatiObj && typeof listaDatiObj === 'object') {
+          Object.entries(listaDatiObj).forEach(([k, v]: [string, any]) => {
+            const nk = nomeDaChiave(k);
+            if (nk) attiviSet.add(nk);
+            const vn = normNome(v?.nome || v?.n || '');
+            if (vn) attiviSet.add(vn);
+          });
+        }
+        if (Array.isArray(rawData?.liste?.listaospiti)) {
+          rawData.liste.listaospiti.forEach((o: any) => {
+            const on = normNome(o?.nome || '');
+            if (on) attiviSet.add(on);
+          });
+        }
+
+        const archiviatiSet = new Set<string>();
+        if (Array.isArray(rawData?.manuali?.archivioDati)) {
+          rawData.manuali.archivioDati.forEach((rec: any) => {
+            if (!rec || (rec.tipo !== 'dimesso' && rec.tipo !== 'decesso')) return;
+            const an = normNome(rec.nome || '');
+            if (an && !attiviSet.has(an)) archiviatiSet.add(an);
+          });
+        }
+
         const ospitiTrovati: { key: string; data: any }[] = [];
         const cercaOspitiProfondo = (obj: any, path = '') => {
           if (!obj || typeof obj !== 'object') return;
@@ -401,7 +433,8 @@ if (fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome)) {
             return;
           }
           Object.entries(obj).forEach(([k, v]) => {
-            if (v && typeof v === 'object' && !Array.isArray(v) && k !== 'grid') {
+            if (k === 'grid' || k === 'archivioDati' || k === 'archivio' || k === 'storico') return;
+            if (v && typeof v === 'object' && !Array.isArray(v)) {
               cercaOspitiProfondo(v, k);
             }
           });
@@ -410,6 +443,9 @@ if (fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome)) {
         cercaOspitiProfondo(rawData);
 
         ospitiTrovati.forEach(({ key, data: val }) => {
+          const nomeOspiteCheck = nomeDaChiave(key);
+          if (nomeOspiteCheck && archiviatiSet.has(nomeOspiteCheck)) return;
+
           // Riconoscimento piano: gestisce sia '0_NOME' (Schede RSA) che '0|NOME'
           let pianoCodice = 'PL';
           const matchPiano = key.match(/^([0-3])[_|]/) || key.match(/^([0-3])$/);
