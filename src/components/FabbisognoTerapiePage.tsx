@@ -284,8 +284,9 @@ if (/clexane|enoxaparina|seledie|fraxiparina|innohep/i.test(nome)) {
       return { quantita_31gg: flaconi, unita: 'fl' };
     }
 
-    if (/gtt|gocce|puff|spray|inalat|collir|sciropp|\bsci\.?(?:\s|$)|\bscir\.?(?:\s|$)|\bsoluz|\bsol\.(?:\s|$)|\bsosp/i.test(nome)) {
-      return { quantita_31gg: 1, unita: 'confez' };
+    // Tutte le forme multidose: colliri (COLL./COLLIR), gocce, spray, creme, pomate, sciroppi, clismi = 1 confezione/flacone mese per ospite
+    if (/gtt|gocce|puff|spray|inalat|aerosol|neb|\bcoll(?:\.|\b)|collir|oftalm|crema|pomata|\bpom\.?|unguento|\bung\.?|gel|clism|microclism|peretta|sciropp|\bsci\.?(?:\s|$)|\bscir\.?(?:\s|$)|\bsoluz|\bsol\.(?:\s|$)|\bsosp/i.test(nome)) {
+      return { quantita_31gg: 1, unita: 'fl' };
     }
 
 if (fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome)) {
