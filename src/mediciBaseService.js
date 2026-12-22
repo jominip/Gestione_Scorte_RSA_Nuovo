@@ -1,16 +1,31 @@
 // src/mediciBaseService.js
 
 /**
+ * Lettura override manuali salvati in localStorage (fabbisogno_manual_overrides_v1).
+ */
+function getStoredOverrides() {
+  if (typeof window === 'undefined' || !window.localStorage) return {};
+  try {
+    const raw = window.localStorage.getItem('fabbisogno_manual_overrides_v1');
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
  * Calcola il numero di pezzi per scatola in base al nome del farmaco.
  */
 function getPackSizeLocale(nomeFarmaco) {
   const lower = (nomeFarmaco || '').toLowerCase();
-  if (/fl|flacone|flaconi|gtt|gocce|spray|inalat|collir|sciropp/i.test(lower)) return 1;
+  if (/fl|flacone|flaconi|gtt|gocce|puff|spray|inalat|aerosol|neb|\bcoll(?:\.|\b)|collir|oftalm|crema|pomata|\bpom\.?|unguento|\bung\.?|gel|clism|microclism|peretta|sciropp|\bsci\.?(?:\s|$)|\bscir\.?(?:\s|$)|\bsoluz|\bsol\.(?:\s|$)|\bsosp/i.test(lower)) return 1;
   if (/insulina|lantus|novorapid|humalog|toujeo|tresiba|abasaglar|fiasp|apidra|levemir|solostar|flexpen|kwikpen/i.test(lower)) return 5;
-  if (/clexane|enoxaparina/i.test(lower)) return 6;
+  if (/clexane|enoxaparina/i.test(lower)) return /6000|8000|10000/.test(lower) ? 10 : 6;
   if (/dobetin|cianocobalamina|b12/i.test(lower)) return 5;
   if (/cerott|cer\b|transderm|fentanil|buprenorfina|transtec|matrifen/i.test(lower)) return 5;
-  return 30; // Default compresse
+  if (/olprezide|olmesartan|cymbalta|duloxetina/i.test(lower)) return 28;
+  if (/deursil\s*450/i.test(lower)) return 20;
+  return 30; // Default compresse standard
 }
 
 // Parser sicuro per dosaggi frazionati (1/2, 1/4) e decimali
