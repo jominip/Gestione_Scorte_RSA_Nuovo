@@ -638,36 +638,12 @@ const estraiNomeOspiteDaChiave = (chiave) => {
   return normNomeOspiteKey(s);
 };
 
-const normDosaggioConfronto = (s) =>
-  String(s || '')
-    .toLowerCase()
-    .replace(/(\d)\.(\d{3})(?!\d)/g, '$1$2')
-    .replace(/\s+/g, '')
-    .replace(/,/g, '.')
-    .replace(/u\.?i\.?/g, 'ui');
-
-const escapeRx = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-const estraiTokensNome = (raw) =>
-  String(raw || '')
-    .toLowerCase()
-    .split(/[\/(),]/)
-    .map((t) => t.trim())
-    .filter((t) => t && t !== '—' && t.length >= 3);
-
-/**
- * Rileva i farmaci presenti in Armadio (category === 'farmaco', non nascosti, tot scatole > 0)
- * che NON sono più prescritti a nessun ospite attivo (incluse righe S.O., escluse righe f < oggi
- * ed esclusi ospiti in manuali.archivioDati non più presenti in listaDati/listaospiti).
- */
-export function calcolaFarmaciNonInUso(medications = [], resData = null) {
-  if (!resData || !Array.isArray(medications) || medications.length === 0) return [];
-
+function raccogliFarmaciAttiviTutti(resData) {
   const righe = Array.isArray(resData)
     ? resData
     : (resData?.documents || (resData ? [resData] : []));
 
-  const nomiFarmaciAttivi = []; // [{ raw, std, dosRaw, dosStd }]
+  const nomiFarmaciAttivi = [];
   let ospitiAttiviLetti = 0;
 
   righe.forEach((row) => {
@@ -681,7 +657,6 @@ export function calcolaFarmaciNonInUso(medications = [], resData = null) {
     }
     if (!rawData || typeof rawData !== 'object') return;
 
-    // 1. Nomi ospiti attivi (protegge ospiti dimessi in passato e poi riammessi)
     const attiviSet = new Set();
     const listaDati = rawData?.liste?.listaDati || rawData?.manuali?.listaDati || {};
     if (listaDati && typeof listaDati === 'object') {
@@ -699,7 +674,6 @@ export function calcolaFarmaciNonInUso(medications = [], resData = null) {
       });
     }
 
-    // 2. Nomi ospiti archiviati (dimessi o deceduti)
     const archiviatiSet = new Set();
     const archivioDati = rawData?.manuali?.archivioDati;
     if (Array.isArray(archivioDati)) {
@@ -710,7 +684,6 @@ export function calcolaFarmaciNonInUso(medications = [], resData = null) {
       });
     }
 
-    // 3. Cerca tutte le schede terapie, saltando eventuali rami di archivio/storico
     const ospitiTrovati = [];
     const cercaProfondo = (obj, path = '') => {
       if (!obj || typeof obj !== 'object') return;
@@ -752,7 +725,6 @@ export function calcolaFarmaciNonInUso(medications = [], resData = null) {
 
       const hasGrid = val.grid && (Array.isArray(val.grid.f) || Array.isArray(val.grid.r));
       if (hasGrid) {
-        // Include sia Fronte (f) sia Retro (r) COMPRESE le righe S.O. per evitare falsi allarmi su farmaci al bisogno
         const tutteRighe = [...(val.grid.f || []), ...(val.grid.r || [])];
         tutteRighe.forEach((item) => {
           if (!item || item.k !== 'd' || !item.n || !String(item.n).trim()) return;
@@ -772,7 +744,40 @@ export function calcolaFarmaciNonInUso(medications = [], resData = null) {
     });
   });
 
-  // Sicurezza assoluta: se non è stato letto nessun ospite attivo (offline/errore), non segnala falsi allarmi
+  return { nomiFarmaciAttivi, ospitiAttiviLetti };
+}
+
+function medUsatoDaAlmenoUnOspite(med, nomiFarmaciAttivi) {
+  const tokensPa = estraiTokensNome(med.active_ingredient);
+  const tokensNc = estraiTokensNome(med.commercial_name);
+  const tokensTutti = [...tokensPa, ...tokensNc];
+  if (tokensTutti.length === 0) return false;
+
+  const dosRaw = String(med.dosage || '').trim();
+  const dosClean = dosRaw && dosRaw !== '—' ? normDosaggioConfronto(dosRaw) : '';
+  const dosRegex = dosClean
+    ? new RegExp(`(^|[^0-9.])${escapeRx(dosClean)}(?![0-9/])`, 'i')
+    : null;
+
+  return nomiFarmaciAttivi.some((f) => {
+    const matchNome = tokensTutti.some(
+      (tok) => f.raw.includes(tok) || (f.std && f.std.includes(tok))
+    );
+    if (!matchNome) return false;
+    if (!dosRegex) return true;
+    return dosRegex.test(f.dosRaw) || dosRegex.test(f.dosStd);
+  });
+}
+
+/**
+ * Rileva i farmaci presenti in Armadio (category === 'farmaco', non nascosti, tot scatole > 0)
+ * che NON sono più prescritti a nessun ospite attivo (incluse righe S.O., escluse righe f < oggi
+ * ed esclusi ospiti in manuali.archivioDati non più presenti in listaDati/listaospiti).
+ */
+export function calcolaFarmaciNonInUso(medications = [], resData = null) {
+  if (!resData || !Array.isArray(medications) || medications.length === 0) return [];
+
+  const { nomiFarmaciAttivi, ospitiAttiviLetti } = raccogliFarmaciAttiviTutti(resData);
   if (ospitiAttiviLetti === 0) return [];
 
   const nonInUso = [];
@@ -788,27 +793,8 @@ export function calcolaFarmaciNonInUso(medications = [], resData = null) {
     const totScatole = qPT + q1 + q2 + q3 + qPL;
     if (totScatole <= 0) return;
 
-    const tokensPa = estraiTokensNome(med.active_ingredient);
-    const tokensNc = estraiTokensNome(med.commercial_name);
-    const tokensTutti = [...tokensPa, ...tokensNc];
-    if (tokensTutti.length === 0) return;
-
     const dosRaw = String(med.dosage || '').trim();
-    const dosClean = dosRaw && dosRaw !== '—' ? normDosaggioConfronto(dosRaw) : '';
-    const dosRegex = dosClean
-      ? new RegExp(`(^|[^0-9.])${escapeRx(dosClean)}(?![0-9/])`, 'i')
-      : null;
-
-    const ancoraUsato = nomiFarmaciAttivi.some((f) => {
-      const matchNome = tokensTutti.some(
-        (tok) => f.raw.includes(tok) || (f.std && f.std.includes(tok))
-      );
-      if (!matchNome) return false;
-      if (!dosRegex) return true;
-      return dosRegex.test(f.dosRaw) || dosRegex.test(f.dosStd);
-    });
-
-    if (!ancoraUsato) {
+    if (!medUsatoDaAlmenoUnOspite(med, nomiFarmaciAttivi)) {
       const pianiConScorte = [];
       if (qPT > 0) pianiConScorte.push(`PT: ${qPT}`);
       if (q1 > 0) pianiConScorte.push(`P1: ${q1}`);
@@ -831,4 +817,142 @@ export function calcolaFarmaciNonInUso(medications = [], resData = null) {
 
   nonInUso.sort((a, b) => a.farmaco.localeCompare(b.farmaco, 'it', { sensitivity: 'base' }));
   return nonInUso;
+}
+
+/**
+ * Collega la giacenza TOTALE dell'Armadio (PT+1+2+3+PL) con il fabbisogno terapie 31gg,
+ * proteggendo i farmaci a 0 ospiti (bloccati da ordine) e le soglie manuali S.O.
+ */
+export function calcolaOrdiniDaGiacenza(medications = [], resData = null) {
+  const byId = {};
+  const list = [];
+
+  if (!resData || !Array.isArray(medications) || medications.length === 0) {
+    return { byId, list, totalToOrder: 0, urgentCount: 0, matchedCount: 0 };
+  }
+
+  const { nomiFarmaciAttivi, ospitiAttiviLetti } = raccogliFarmaciAttiviTutti(resData);
+  const terapieEstratte = estraiTerapieDaAppwrite(resData);
+  const fabbisogno = calcolaFabbisognoDaTerapie(terapieEstratte);
+  const vociFabbisogno = Object.entries(fabbisogno);
+  const manualOverrides = leggiManualOverrides();
+
+  let totalToOrder = 0;
+  let urgentCount = 0;
+  let matchedCount = 0;
+
+  medications.forEach((med) => {
+    if (!med || med.category !== 'farmaco' || med.hidden) return;
+
+    const g =
+      (Number(med.qty_pt) || 0) +
+      (Number(med.qty_1) || 0) +
+      (Number(med.qty_2) || 0) +
+      (Number(med.qty_3) || 0) +
+      (Number(med.qty_pl) || 0);
+
+    const pa = formattaNomeStandard(med.active_ingredient || '');
+    const ncRaw = med.commercial_name && med.commercial_name !== '—' ? med.commercial_name : '';
+    const nc = formattaNomeStandard(ncRaw);
+    const dosRaw = med.dosage && med.dosage !== '—' ? med.dosage : '';
+    const dosClean = dosRaw ? normDosaggioConfronto(dosRaw) : '';
+    const dosRegex = dosClean
+      ? new RegExp(`(^|[^0-9.])${escapeRx(dosClean)}(?![0-9/])`, 'i')
+      : null;
+
+    const tokensPa = estraiTokensNome(med.active_ingredient);
+    const tokensNc = estraiTokensNome(ncRaw);
+
+    const corrispondenze = vociFabbisogno.filter(([chiave]) => {
+      const ch = chiave.toUpperCase();
+      const chLow = chiave.toLowerCase();
+      const matchNome =
+        (nc && nc.length > 2 && ch.includes(nc)) ||
+        (pa && pa.length > 2 && ch.includes(pa)) ||
+        tokensNc.some((t) => t.length >= 4 && chLow.includes(t)) ||
+        tokensPa.some((t) => t.length >= 4 && chLow.includes(t));
+      if (!matchNome) return false;
+      if (dosRegex) return dosRegex.test(normDosaggioConfronto(chLow));
+      return true;
+    });
+
+    let pezziAcc = 0;
+    let pezziNonAcc = 0;
+    let unitaRilevata = 'cp';
+    corrispondenze.forEach(([, val]) => {
+      pezziAcc += Number(val.fabbisognoACC || 0);
+      pezziNonAcc += Number(val.fabbisognoNonACC || 0);
+      if (val.unita) unitaRilevata = val.unita;
+    });
+
+    const isSpecial = categoriaSpeciale(med) !== null;
+    const packSize = getPackSizePerArmadio(med, unitaRilevata, manualOverrides);
+    const hasTerapiaFissa = corrispondenze.length > 0 && (pezziAcc > 0 || pezziNonAcc > 0);
+    const hasAnyActive =
+      ospitiAttiviLetti > 0 ? (hasTerapiaFissa || medUsatoDaAlmenoUnOspite(med, nomiFarmaciAttivi)) : true;
+
+    const isNonInUso = ospitiAttiviLetti > 0 && !hasAnyActive;
+    const isSOOnly = ospitiAttiviLetti > 0 && !hasTerapiaFissa && hasAnyActive;
+
+    let targAcc = Number(med.targ_acc) || 0;
+    let targNonAcc = isSpecial ? 0 : (Number(med.targ_non_acc) || 0);
+
+    if (isNonInUso) {
+      targAcc = 0;
+      targNonAcc = 0;
+    } else if (hasTerapiaFissa) {
+      targAcc = pezziAcc > 0 ? Math.ceil(pezziAcc / packSize) : 0;
+      targNonAcc = !isSpecial && pezziNonAcc > 0 ? Math.ceil(pezziNonAcc / packSize) : 0;
+      matchedCount += 1;
+    }
+
+    const isOrdered = Boolean(med.is_ordered);
+    const inOrderAcc = isOrdered ? Math.max(0, Number(med.ordered_acc) || 0) : 0;
+    const inOrderNonAcc = isOrdered ? Math.max(0, Number(med.ordered_non_acc) || 0) : 0;
+
+    const orderAcc = isNonInUso ? 0 : Math.max(0, Math.max(0, targAcc - g) - inOrderAcc);
+    const giacenzaResidua = Math.max(0, g - targAcc);
+    const orderNonAcc = isNonInUso || isSpecial
+      ? 0
+      : Math.max(0, Math.max(0, targNonAcc - giacenzaResidua) - inOrderNonAcc);
+
+    const consumoTotale31gg = pezziAcc + pezziNonAcc;
+    const consumoScatoleGg = consumoTotale31gg > 0 ? (consumoTotale31gg / packSize) / 31 : 0;
+    const giorniAutonomia = consumoScatoleGg > 0 ? Math.floor(g / consumoScatoleGg) : 999;
+    const isUrgent = !isNonInUso && (orderAcc + orderNonAcc > 0) && (g <= 2 || (consumoTotale31gg > 0 && giorniAutonomia < 14));
+
+    const entry = {
+      id: med.id,
+      med,
+      giacenza: g,
+      packSize,
+      isSpecial,
+      hasTerapiaFissa,
+      isSOOnly,
+      isNonInUso,
+      targAcc,
+      targNonAcc,
+      inOrderAcc,
+      inOrderNonAcc,
+      orderAcc,
+      orderNonAcc,
+      totalToOrder: orderAcc + orderNonAcc,
+      giorniAutonomia,
+      isUrgent,
+    };
+
+    byId[med.id] = entry;
+    if (entry.totalToOrder > 0) {
+      list.push(entry);
+      totalToOrder += 1;
+      if (isUrgent) urgentCount += 1;
+    }
+  });
+
+  list.sort((a, b) => {
+    if (a.isUrgent !== b.isUrgent) return a.isUrgent ? -1 : 1;
+    return (a.med.active_ingredient || '').localeCompare(b.med.active_ingredient || '', 'it', { sensitivity: 'base' });
+  });
+
+  return { byId, list, totalToOrder, urgentCount, matchedCount };
 }
