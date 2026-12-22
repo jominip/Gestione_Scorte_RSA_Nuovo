@@ -204,23 +204,60 @@ if (/clexane|enoxaparina|seledie|fraxiparina|innohep/i.test(nome)) {
       return { quantita_31gg: 1, unita: 'confez' };
     }
 
-    if (fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome)) {
+if (fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome)) {
       return { quantita_31gg: 1, unita: 'pz' };
     }
 
-    if (fr === 'alt' || /gg\s*altern|giorni\s*altern/i.test(nome)) {
-      return { quantita_31gg: qNum * 16, unita: 'cp' };
-    }
+    // Calcolo giorni effettivi su base 31 utilizzando i campi reali di Schede RSA (terapieEngine.ts)
+    const calcolaGiorni31 = (): number => {
+      // 1. Giorni della settimana (gs: 7 caratteri Lun..Dom, es. "1111100" = 5 gg/sett)
+      if (typeof item.gs === 'string' && /^[01]{7}$/.test(item.gs)) {
+        const nGg = (item.gs.match(/1/g) || []).length;
+        return nGg > 0 ? Math.ceil((nGg * 31) / 7) : 0;
+      }
+      // 2. Ogni N giorni (ev: es. 2 alterni, 3 ogni 3gg, 7 ogni 7gg)
+      if (typeof item.ev === 'number' && item.ev > 0) {
+        return Math.ceil(31 / item.ev);
+      }
+      // 3. Giorni specifici del mese (gd: es. [1, 15])
+      if (Array.isArray(item.gd) && item.gd.length > 0) {
+        return item.gd.length;
+      }
+      // 4. Volte al mese (vm: es. 2)
+      if (typeof item.vm === 'number' && item.vm > 0) {
+        return item.vm;
+      }
+      // 5. Sigle predefinite TER_FREQ
+      if (fr === 'alt' || fr === 'g2') return Math.ceil(31 / 2); // 16
+      if (fr === 'g3' || fr === 'h72') return Math.ceil(31 / 3); // 11
+      if (fr === 's1' || fr === 'g7') return Math.ceil(31 / 7); // 5
+      if (fr === 's2') return Math.ceil((2 * 31) / 7); // 9
+      if (fr === 'm2') return 2;
 
-    if (/dal\s*lun(?:ed[iì])?\s*al\s*gio/i.test(nome)) {
-      return { quantita_31gg: qNum * 18, unita: 'cp' };
-    }
+      // 6. Fallback da testo nel nome del farmaco
+      if (/gg\s*altern|giorni\s*altern|ogni\s*2\s*giorn/i.test(nome)) return Math.ceil(31 / 2);
+      if (/ogni\s*3\s*giorn|ogni\s*72\s*or/i.test(nome)) return Math.ceil(31 / 3);
+      if (/ogni\s*7\s*giorn/i.test(nome)) return Math.ceil(31 / 7);
+      if (/dal\s*lun(?:ed[iì])?\s*al\s*mar/i.test(nome)) return Math.ceil((2 * 31) / 7);
+      if (/dal\s*lun(?:ed[iì])?\s*al\s*mer/i.test(nome)) return Math.ceil((3 * 31) / 7);
+      if (/dal\s*lun(?:ed[iì])?\s*al\s*gio/i.test(nome)) return Math.ceil((4 * 31) / 7);
+      if (/dal\s*lun(?:ed[iì])?\s*al\s*ven/i.test(nome)) return Math.ceil((5 * 31) / 7);
+      if (/dal\s*lun(?:ed[iì])?\s*al\s*sab/i.test(nome)) return Math.ceil((6 * 31) / 7);
+      if (/dal\s*ven(?:erd[iì])?\s*al\s*dom/i.test(nome)) return Math.ceil((3 * 31) / 7);
 
-    if (/dal\s*ven(?:erd[iì])?\s*al\s*dom/i.test(nome)) {
-      return { quantita_31gg: qNum * 13, unita: 'cp' };
-    }
+      const mSett = /\b([1-7])\s*(?:gg|giorni|volte|v\.?)\s*(?:a(?:lla)?|\/|x)\s*sett/i.exec(nome);
+      if (mSett) return Math.ceil((parseInt(mSett[1], 10) * 31) / 7);
 
-    return { quantita_31gg: qNum * 31, unita: 'cp' };
+      const mMese = /\b([1-9])\s*(?:volte|v\.?)\s*(?:al|\/|x)\s*mese/i.exec(nome);
+      if (mMese) return parseInt(mMese[1], 10);
+
+      return 31;
+    };
+
+    const giorni31 = calcolaGiorni31();
+    if (giorni31 <= 0) return null;
+
+    return { quantita_31gg: Math.round(qNum * giorni31 * 100) / 100, unita: 'cp' };
   };
 
   const eseguiSincronizzazione = async () => {
