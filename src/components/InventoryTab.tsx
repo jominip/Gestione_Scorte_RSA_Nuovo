@@ -809,8 +809,12 @@ export default function InventoryTab({
       }
       
       const isLow = isBelowThreshold(m);
+      const ordInfo = category === 'farmaco' ? ordiniDaGiacenza.byId[m.id] : undefined;
+      const hasOrderNeed = category === 'farmaco'
+        ? (ordInfo ? ordInfo.totalToOrder > 0 : getOrderDeficit(m).total > 0)
+        : false;
 
-      if (showLowOnly && !isLow) return false;
+      if (showLowOnly && !isLow && !hasOrderNeed) return false;
       if (showAltreOnly && !isAntibiotic(m) && !isTopico(m)) return false;
 
       if (floorFilter === 'mc' && (m.qty_mc || 0) <= 0) return false;
