@@ -196,8 +196,8 @@ const overrides = getStoredOverrides();
         return { scatole: fl, packSize: 1, fabbisogno: fl };
       }
 
-      // 7. Tutte le forme multidose: gocce, colliri (COLL./COLLIR), spray, creme, pomate, sciroppi, clismi
-      if (/gtt|gocce|puff|spray|inalat|aerosol|neb|\bcoll(?:\.|\b)|collir|oftalm|crema|pomata|\bpom\.?|unguento|\bung\.?|gel|clism|microclism|peretta|sciropp|\bsci\.?(?:\s|$)|\bscir\.?(?:\s|$)|\bsoluz|\bsol\.(?:\s|$)|\bsosp/i.test(lower)) {
+      // 7. Tutte le forme multidose: gocce, colliri (COLL./COLLIR), spray, inalatori, creme, pomate, sciroppi, clismi
+      if (/gtt|gocce|puff|spray|inalat|respimat|aerosol|\bneb\.?(?:\s|$)|\bcoll(?:\.|\b)|collir|oftalm|crema|pomata|\bpom\.?(?:\s|$)|unguento|\bung\.?(?:\s|$)|\bgel\b|clism|microclism|peretta|sciropp|\bsci\.?(?:\s|$)|\bscir\.?(?:\s|$)|\bsoluz|\bsol\.(?:\s|$)|\bsosp/i.test(lower)) {
         const conf = nMesi;
         return { scatole: conf, packSize: 1, fabbisogno: conf };
       }
