@@ -488,9 +488,23 @@ if (fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome)) {
           }
           const regimeOspite = isAcc ? 'ACC' : 'NON_ACC';
 
+const isBandaEsclusa = (bItem: any) => {
+            if (!bItem || bItem.k !== 'b') return false;
+            if (bItem.so === 1) return true;
+            const tit = String(bItem.t || '').toUpperCase();
+            return /\bS\.?\s*O(?:\.|\b)|AL\s+BISOGNO|ENTERALE|FORTIMEL/i.test(tit);
+          };
+
 // Terapie Orali fisse
           const terapieF = val.grid.f || [];
+          let isSezioneEsclusaF = false;
           terapieF.forEach((item: any) => {
+            if (item.k === 'b') {
+              isSezioneEsclusaF = isBandaEsclusa(item);
+              return;
+            }
+            if (isSezioneEsclusaF) return;
+
             if (item.k === 'd' && item.n && item.n.trim()) {
               if (isTerapiaScaduta(item.f)) return;
               const resDose = calcolaDoseFarmaco(item);
@@ -507,13 +521,13 @@ if (fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome)) {
             }
           });
 
-          // Altre vie (Escluso S.O.)
+          // Altre vie (Escluso S.O. ed Enterale)
           const terapieR = val.grid.r || [];
           let isSezioneSO = false;
 
           terapieR.forEach((item: any) => {
             if (item.k === 'b') {
-              isSezioneSO = Boolean(item.so === 1 || (item.t && item.t.toUpperCase().includes('S.O.')));
+              isSezioneSO = isBandaEsclusa(item);
               return;
             }
             if (isSezioneSO) return;
