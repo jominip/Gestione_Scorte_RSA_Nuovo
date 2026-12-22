@@ -136,7 +136,7 @@ function parseQuantitaDose(raw) {
   return 1;
 }
 
-// Logica di calcolo posologia (identica a FabbisognoTerapiePage)
+// Logica di calcolo posologia (allineata a FabbisognoTerapiePage)
 function calcolaDoseFarmaco(item) {
   const nome = (item.n || '').trim();
   const nomeUpper = nome.toUpperCase();
@@ -150,6 +150,14 @@ function calcolaDoseFarmaco(item) {
     const uiMese = uiGiorno * 31;
     const penne = Math.max(1, Math.ceil(uiMese / 300));
     return { quantita_31gg: penne, unita: 'penne' };
+  }
+
+  const isPluriMensile =
+    /ogni\s*(?:[2-9]|1[0-2])\s*mes[ei]|bimestr|trimestr|quadrimestr|semestr|annual|ogni\s*(?:60|90|120|180|365)\s*(?:gg|giorn)|1\s*(?:v\.?|volta)\s*(?:all['\s]*anno|\/anno)/i.test(nome) ||
+    (typeof item.ev === 'number' && item.ev >= 60);
+  if (isPluriMensile) {
+    const isFialaOFlacone = /\d*\s*(?:fl|flac|fial|sir|siring)\b|fiale?|flacone?/i.test(nome);
+    return { quantita_31gg: 1, unita: isFialaOFlacone ? 'fl' : 'cp' };
   }
 
   const isSettimanale = /settiman|1\s*v.*sett|ogni\s*7|luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|sabato|domenica/i.test(nome) || fr === 's1';
@@ -179,10 +187,16 @@ function calcolaDoseFarmaco(item) {
     if (/72\s*h|3\s*giorn|ogni\s*3/i.test(nome) || fr === 'm10' || fr === 't3') {
       return { quantita_31gg: 10, unita: 'cer' };
     }
-    return { quantita_31gg: qNum * 31, unita: 'cer' };
+    const cerGiorno = qNum > 2 ? 1 : (qNum || 1);
+    return { quantita_31gg: cerGiorno * 31, unita: 'cer' };
   }
 
-  if (/gtt|gocce|puff|spray|inalat|collir|sciropp/i.test(nome)) {
+  if (/lattulosio|lattulac|portolac|duphalac|laevolac/i.test(nome) && !/bust|sachet|polv/i.test(nome)) {
+    const flaconi = qNum >= 5 ? Math.max(1, Math.ceil((qNum * 31) / 200)) : 1;
+    return { quantita_31gg: flaconi, unita: 'fl' };
+  }
+
+  if (/gtt|gocce|puff|spray|inalat|respimat|aerosol|\bneb\.?(?:\s|$)|\bcoll(?:\.|\b)|collir|oftalm|crema|pomata|\bpom\.?(?:\s|$)|unguento|\bung\.?(?:\s|$)|\bgel\b|clism|microclism|peretta|sciropp|\bsci\.?(?:\s|$)|\bscir\.?(?:\s|$)|\bsoluz|\bsol\.(?:\s|$)|\bsosp/i.test(nome)) {
     return { quantita_31gg: 1, unita: 'confez' };
   }
 
@@ -190,11 +204,53 @@ function calcolaDoseFarmaco(item) {
     return { quantita_31gg: 1, unita: 'pz' };
   }
 
-  return { quantita_31gg: qNum * 31, unita: 'cp' };
+  const calcolaGiorni31 = () => {
+    if (typeof item.gs === 'string' && /^[01]{7}$/.test(item.gs)) {
+      const nGg = (item.gs.match(/1/g) || []).length;
+      return nGg > 0 ? Math.ceil((nGg * 31) / 7) : 0;
+    }
+    if (typeof item.ev === 'number' && item.ev > 0) {
+      return Math.ceil(31 / item.ev);
+    }
+    if (Array.isArray(item.gd) && item.gd.length > 0) {
+      return item.gd.length;
+    }
+    if (typeof item.vm === 'number' && item.vm > 0) {
+      return item.vm;
+    }
+    if (fr === 'alt' || fr === 'g2') return Math.ceil(31 / 2);
+    if (fr === 'g3' || fr === 'h72') return Math.ceil(31 / 3);
+    if (fr === 's1' || fr === 'g7') return Math.ceil(31 / 7);
+    if (fr === 's2') return Math.ceil((2 * 31) / 7);
+    if (fr === 'm2') return 2;
+
+    if (/gg\s*altern|giorni\s*altern|ogni\s*2\s*giorn/i.test(nome)) return Math.ceil(31 / 2);
+    if (/ogni\s*3\s*giorn|ogni\s*72\s*or/i.test(nome)) return Math.ceil(31 / 3);
+    if (/ogni\s*7\s*giorn/i.test(nome)) return Math.ceil(31 / 7);
+    if (/dal\s*lun(?:ed[iì])?\s*al\s*mar/i.test(nome)) return Math.ceil((2 * 31) / 7);
+    if (/dal\s*lun(?:ed[iì])?\s*al\s*mer/i.test(nome)) return Math.ceil((3 * 31) / 7);
+    if (/dal\s*lun(?:ed[iì])?\s*al\s*gio/i.test(nome)) return Math.ceil((4 * 31) / 7);
+    if (/dal\s*lun(?:ed[iì])?\s*al\s*ven/i.test(nome)) return Math.ceil((5 * 31) / 7);
+    if (/dal\s*lun(?:ed[iì])?\s*al\s*sab/i.test(nome)) return Math.ceil((6 * 31) / 7);
+    if (/dal\s*ven(?:erd[iì])?\s*al\s*dom/i.test(nome)) return Math.ceil((3 * 31) / 7);
+
+    const mSett = /\b([1-7])\s*(?:gg|giorni|volte|v\.?)\s*(?:a(?:lla)?|\/|x)\s*sett/i.exec(nome);
+    if (mSett) return Math.ceil((parseInt(mSett[1], 10) * 31) / 7);
+
+    const mMese = /\b([1-9])\s*(?:volte|v\.?)\s*(?:al|\/|x)\s*mese/i.exec(nome);
+    if (mMese) return parseInt(mMese[1], 10);
+
+    return 31;
+  };
+
+  const giorni31 = calcolaGiorni31();
+  if (giorni31 <= 0) return null;
+
+  return { quantita_31gg: Math.round(qNum * giorni31 * 100) / 100, unita: 'cp' };
 }
 
 /**
- * Estrae le terapie dal payload Appwrite leggendo i 73 ospiti e i rispettivi piani (PT, 1, 2, 3)
+ * Estrae le terapie attive dal payload Appwrite (esclude archiviati, scaduti, S.O. ed Enterali)
  */
 export function estraiTerapieDaAppwrite(resData) {
   const righe = Array.isArray(resData)
@@ -215,6 +271,33 @@ export function estraiTerapieDaAppwrite(resData) {
 
     if (!rawData || typeof rawData !== 'object') return;
 
+    const attiviSet = new Set();
+    const listaDati = rawData?.liste?.listaDati || rawData?.manuali?.listaDati || {};
+    if (listaDati && typeof listaDati === 'object') {
+      Object.entries(listaDati).forEach(([k, v]) => {
+        const nk = estraiNomeOspiteDaChiave(k);
+        if (nk) attiviSet.add(nk);
+        const vn = normNomeOspiteKey(v?.nome || v?.n || '');
+        if (vn) attiviSet.add(vn);
+      });
+    }
+    if (Array.isArray(rawData?.liste?.listaospiti)) {
+      rawData.liste.listaospiti.forEach((o) => {
+        const on = normNomeOspiteKey(o?.nome || '');
+        if (on) attiviSet.add(on);
+      });
+    }
+
+    const archiviatiSet = new Set();
+    const archivioDati = rawData?.manuali?.archivioDati;
+    if (Array.isArray(archivioDati)) {
+      archivioDati.forEach((rec) => {
+        if (!rec || (rec.tipo !== 'dimesso' && rec.tipo !== 'decesso')) return;
+        const an = normNomeOspiteKey(rec.nome || '');
+        if (an && !attiviSet.has(an)) archiviatiSet.add(an);
+      });
+    }
+
     const ospitiTrovati = [];
     const cercaOspitiProfondo = (obj, path = '') => {
       if (!obj || typeof obj !== 'object') return;
@@ -223,7 +306,8 @@ export function estraiTerapieDaAppwrite(resData) {
         return;
       }
       Object.entries(obj).forEach(([k, v]) => {
-        if (v && typeof v === 'object' && !Array.isArray(v) && k !== 'grid') {
+        if (k === 'grid' || k === 'archivioDati' || k === 'archivio' || k === 'storico') return;
+        if (v && typeof v === 'object' && !Array.isArray(v)) {
           cercaOspitiProfondo(v, k);
         }
       });
@@ -232,6 +316,9 @@ export function estraiTerapieDaAppwrite(resData) {
     cercaOspitiProfondo(rawData);
 
     ospitiTrovati.forEach(({ key, data: val }) => {
+      const nomeOspCheck = estraiNomeOspiteDaChiave(key);
+      if (nomeOspCheck && archiviatiSet.has(nomeOspCheck)) return;
+
       // Riconoscimento piano: supporta sia '0_NOME' (Schede RSA) che '0|NOME'
       let pianoCodice = 'PL';
       const matchPiano = key.match(/^([0-3])[_|]/) || key.match(/^([0-3])$/);
@@ -271,7 +358,7 @@ export function estraiTerapieDaAppwrite(resData) {
       }
       const regimeOspite = isAcc ? 'ACC' : 'NON_ACC';
 
-const isBandaEsclusa = (bItem) => {
+      const isBandaEsclusa = (bItem) => {
         if (!bItem || bItem.k !== 'b') return false;
         if (bItem.so === 1) return true;
         const tit = String(bItem.t || '').toUpperCase();
@@ -287,6 +374,7 @@ const isBandaEsclusa = (bItem) => {
         if (isSezioneEsclusaF) return;
 
         if (item.k === 'd' && item.n && item.n.trim()) {
+          if (isTerapiaScaduta(item.f)) return;
           const dose = calcolaDoseFarmaco(item);
           if (dose) {
             terapieEstratte.push({
@@ -309,6 +397,7 @@ const isBandaEsclusa = (bItem) => {
         if (isSezioneSO) return;
 
         if (item.k === 'd' && item.n && item.n.trim()) {
+          if (isTerapiaScaduta(item.f)) return;
           const dose = calcolaDoseFarmaco(item);
           if (dose) {
             terapieEstratte.push({
