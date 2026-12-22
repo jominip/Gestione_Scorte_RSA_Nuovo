@@ -1727,6 +1727,17 @@ const handleMoveToNonInUso = async () => {
                 )}
               </button>
             )}
+            {category === 'farmaco' && nonInUsoAvvisi.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowNonInUsoModal(true)}
+                className="btn-secondary text-xs py-1.5 px-3 bg-rose-50 border-rose-300 text-rose-800 hover:bg-rose-100 flex items-center gap-1.5 font-bold"
+                title="Riapri elenco farmaci a 0 ospiti attivi"
+              >
+                <FolderInput className="h-3.5 w-3.5 text-rose-600" />
+                <span>Da spostare ({nonInUsoAvvisi.length})</span>
+              </button>
+            )}
 
             {selectedIds.length > 0 ? (
               <button onClick={handleExportSelected} className="btn-primary text-xs py-1.5 px-3">
