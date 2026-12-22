@@ -251,6 +251,7 @@ const overrides = getStoredOverrides();
 
       terapieF.forEach(riga => {
         if (!riga || (riga.k && riga.k !== 'd')) return;
+        if (isTerapiaScaduta(riga.f)) return;
         const nomeFarmaco = (riga.n || riga.nome || '').trim();
         if (!nomeFarmaco) return;
 
