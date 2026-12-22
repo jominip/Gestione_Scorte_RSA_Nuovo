@@ -106,6 +106,119 @@ export function estraiPazientiNonAccPerMedici(statoJson, giorniPeriodo = 31) {
 
     const farmaciOspite = [];
 
+const overrides = getStoredOverrides();
+
+    // Motore clinico centralizzato per il calcolo delle scatole per le ricette del Medico di Base
+    const calcolaFabbisognoEScatole = (riga, nomeCompletoFarmaco) => {
+      const lower = nomeCompletoFarmaco.toLowerCase();
+      const qNum = parseQuantitaDoseLocale(riga.q || riga.quantita);
+      const fr = String(riga.fr || '').toLowerCase();
+      const nMesi = Math.max(1, Math.round(giorniPeriodo / 31));
+
+      // Controllo se l'operatore ha impostato un override per questo farmaco
+      const overridePack = overrides[nomeCompletoFarmaco]?.packSize;
+
+      // 1. Insuline e penne
+      if (/insulina|lantus|novorapid|humalog|toujeo|tresiba|abasaglar|fiasp|apidra|levemir|solostar|flexpen|kwikpen/i.test(lower)) {
+        const uiGiorno = qNum > 0 ? qNum : 10;
+        const penne = Math.max(1, Math.ceil((uiGiorno * giorniPeriodo) / 300));
+        const pack = overridePack || 5;
+        return { scatole: Math.ceil(penne / pack), packSize: pack, fabbisogno: penne };
+      }
+
+      // 2. Dibase / Vitamina D
+      if (/dibase|colecalciferolo|vitamina\s*d/i.test(lower)) {
+        if (/gtt|gocce/i.test(lower)) {
+          return { scatole: nMesi, packSize: 1, fabbisogno: nMesi };
+        }
+        const isSett = /settiman|1\s*v.*sett|ogni\s*7|luned|marted|mercoled|gioved|venerd|sabato|domenica/i.test(lower) || fr === 's1';
+        if (isSett) {
+          const fl = 4 * nMesi;
+          return { scatole: fl, packSize: 1, fabbisogno: fl };
+        }
+        const isQuindic = /quindic|2\s*v.*mese|ogni\s*15/i.test(lower) || fr === 'm2';
+        if (isQuindic) {
+          const fl = 2 * nMesi;
+          return { scatole: fl, packSize: 1, fabbisogno: fl };
+        }
+        // Mensile standard (50.000 UI, 100.000 UI, m1, o default flacone monodose)
+        const fl = 1 * nMesi;
+        return { scatole: fl, packSize: 1, fabbisogno: fl };
+      }
+
+      // 3. Dobetin / B12
+      if (/dobetin|cianocobalamina|vitamina\s*b12/i.test(lower)) {
+        const fiale = (/mensil|1\s*v.*mese/i.test(lower) || fr === 'm1') ? (1 * nMesi)
+          : (/quindic|2\s*v.*mese/i.test(lower) || fr === 'm2') ? (2 * nMesi)
+          : (4 * nMesi);
+        const pack = overridePack || 5;
+        return { scatole: Math.ceil(fiale / pack), packSize: pack, fabbisogno: fiale };
+      }
+
+      // 4. Clexane ed Eparine
+      if (/clexane|enoxaparina|seledie|fraxiparina|innohep/i.test(lower)) {
+        const fialeGiorno = qNum > 2 ? 1 : (qNum || 1);
+        const fialeTotali = fialeGiorno * giorniPeriodo;
+        const pack = overridePack || (/6000|8000|10000/.test(lower) ? 10 : 6);
+        return { scatole: Math.ceil(fialeTotali / pack), packSize: pack, fabbisogno: fialeTotali };
+      }
+
+      // 5. Cerotti transdermici
+      if (/cerott|cer\b|transderm|fentanil|buprenorfina|transtec|matrifen/i.test(lower)) {
+        const pack = overridePack || 5;
+        if (/settiman|ogni\s*7/i.test(lower) || fr === 's1') {
+          const cTot = 4 * nMesi;
+          return { scatole: Math.ceil(cTot / pack), packSize: pack, fabbisogno: cTot };
+        }
+        if (/72\s*h|3\s*giorn|ogni\s*3/i.test(lower) || fr === 'm10' || fr === 't3' || /transtec|durogesic|matrifen|fentanil/i.test(lower)) {
+          const cTot = Math.ceil(giorniPeriodo / 3);
+          return { scatole: Math.ceil(cTot / pack), packSize: pack, fabbisogno: cTot };
+        }
+        const cTot = qNum * giorniPeriodo;
+        return { scatole: Math.ceil(cTot / pack), packSize: pack, fabbisogno: cTot };
+      }
+
+      // 6. Lattulosio sciroppo (200 ml)
+      if (/lattulosio|lattulac|portolac|duphalac|laevolac/i.test(lower) && !/bust|sachet|polv/i.test(lower)) {
+        const fl = qNum >= 5 ? Math.max(1, Math.ceil((qNum * giorniPeriodo) / 200)) : (1 * nMesi);
+        return { scatole: fl, packSize: 1, fabbisogno: fl };
+      }
+
+      // 7. Tutte le forme multidose: gocce, colliri (COLL./COLLIR), spray, creme, pomate, sciroppi, clismi
+      if (/gtt|gocce|puff|spray|inalat|aerosol|neb|\bcoll(?:\.|\b)|collir|oftalm|crema|pomata|\bpom\.?|unguento|\bung\.?|gel|clism|microclism|peretta|sciropp|\bsci\.?(?:\s|$)|\bscir\.?(?:\s|$)|\bsoluz|\bsol\.(?:\s|$)|\bsosp/i.test(lower)) {
+        const conf = nMesi;
+        return { scatole: conf, packSize: 1, fabbisogno: conf };
+      }
+
+      // 8. Compresse, capsule e bustine orali con calcolo dei giorni effettivi
+      const calcolaGiorniEffettivi = () => {
+        if (typeof riga.gs === 'string' && /^[01]{7}$/.test(riga.gs)) {
+          const nGg = (riga.gs.match(/1/g) || []).length;
+          return nGg > 0 ? Math.ceil((nGg * giorniPeriodo) / 7) : 0;
+        }
+        if (typeof riga.ev === 'number' && riga.ev > 0) return Math.ceil(giorniPeriodo / riga.ev);
+        if (Array.isArray(riga.gd) && riga.gd.length > 0) return riga.gd.length * nMesi;
+        if (typeof riga.vm === 'number' && riga.vm > 0) return riga.vm * nMesi;
+        if (fr === 'alt' || fr === 'g2') return Math.ceil(giorniPeriodo / 2);
+        if (fr === 'g3' || fr === 'h72') return Math.ceil(giorniPeriodo / 3);
+        if (fr === 's1' || fr === 'g7') return Math.ceil(giorniPeriodo / 7);
+        if (fr === 's2') return Math.ceil((2 * giorniPeriodo) / 7);
+        if (fr === 'm1') return 1 * nMesi;
+        if (fr === 'm2') return 2 * nMesi;
+        if (/gg\s*altern|giorni\s*altern|ogni\s*2\s*giorn/i.test(lower)) return Math.ceil(giorniPeriodo / 2);
+        if (/dal\s*lun(?:ed[iì])?\s*al\s*ven/i.test(lower)) return Math.ceil((5 * giorniPeriodo) / 7);
+        return giorniPeriodo;
+      };
+
+      const ggEff = calcolaGiorniEffettivi();
+      if (ggEff <= 0) return null;
+
+      const fabb = Math.round(qNum * ggEff * 100) / 100;
+      const pack = overridePack || getPackSizeLocale(nomeCompletoFarmaco);
+      const sc = Math.ceil(fabb / pack);
+      return { scatole: sc, packSize: pack, fabbisogno: fabb };
+    };
+
     if (tDatiOspite && tDatiOspite.grid) {
       // 1. Terapie Fronte (Orali)
       const terapieF = Array.isArray(tDatiOspite.grid.f)
@@ -123,17 +236,13 @@ export function estraiPazientiNonAccPerMedici(statoJson, giorniPeriodo = 31) {
         const dosaggio = (riga.d || riga.dosaggio || '').trim();
         const nomeCompletoFarmaco = `${nomeFarmaco} ${dosaggio}`.trim();
 
-        const qtaGiornaliera = parseQuantitaDoseLocale(riga.q || riga.quantita);
-        const packSize = getPackSizeLocale(nomeCompletoFarmaco);
-        const fabbisognoTotaleCp = Math.round(qtaGiornaliera * giorniPeriodo * 100) / 100;
-        const scatoleNecessarie = Math.ceil(fabbisognoTotaleCp / packSize);
-
-        if (scatoleNecessarie > 0) {
+        const resFabb = calcolaFabbisognoEScatole(riga, nomeCompletoFarmaco);
+        if (resFabb && resFabb.scatole > 0) {
           farmaciOspite.push({
             farmaco: nomeCompletoFarmaco,
-            scatole: scatoleNecessarie,
-            packSize,
-            fabbisognoCp: fabbisognoTotaleCp
+            scatole: resFabb.scatole,
+            packSize: resFabb.packSize,
+            fabbisognoCp: resFabb.fabbisogno
           });
         }
       });
@@ -161,17 +270,13 @@ export function estraiPazientiNonAccPerMedici(statoJson, giorniPeriodo = 31) {
         const dosaggio = (riga.d || riga.dosaggio || '').trim();
         const nomeCompletoFarmaco = `${nomeFarmaco} ${dosaggio}`.trim();
 
-        const qtaGiornaliera = parseQuantitaDoseLocale(riga.q || riga.quantita);
-        const packSize = getPackSizeLocale(nomeCompletoFarmaco);
-        const fabbisognoTotaleCp = Math.round(qtaGiornaliera * giorniPeriodo * 100) / 100;
-        const scatoleNecessarie = Math.ceil(fabbisognoTotaleCp / packSize);
-
-        if (scatoleNecessarie > 0) {
+        const resFabb = calcolaFabbisognoEScatole(riga, nomeCompletoFarmaco);
+        if (resFabb && resFabb.scatole > 0) {
           farmaciOspite.push({
             farmaco: nomeCompletoFarmaco,
-            scatole: scatoleNecessarie,
-            packSize,
-            fabbisognoCp: fabbisognoTotaleCp
+            scatole: resFabb.scatole,
+            packSize: resFabb.packSize,
+            fabbisognoCp: resFabb.fabbisogno
           });
         }
       });
