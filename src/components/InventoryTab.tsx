@@ -2156,7 +2156,7 @@ const handleMoveToNonInUso = async () => {
                         )}
                         <tr
                           className={`border-b border-slate-100 last:border-0 transition-colors relative ${
-                            isChecked ? 'bg-teal-50/60' : med.hidden ? 'bg-slate-200/70 text-slate-500' : isLow ? 'bg-amber-100' : 'hover:bg-slate-50/50'
+                            isChecked ? 'bg-teal-50/60' : med.hidden ? 'bg-slate-200/70 text-slate-500' : (isLow || totDaOrdinare > 0) ? 'bg-amber-100' : 'hover:bg-slate-50/50'
                           }`}
                         >
                           <td className="no-print w-8 px-1.5 py-1 text-center">
@@ -2178,16 +2178,33 @@ const handleMoveToNonInUso = async () => {
 
                               <button
                                 type="button"
-                                onClick={() => handleProtectedAction(() => handleUpdateVirtualOrDb(med, { is_ordered: !med.is_ordered }))}
-                                className={`no-print p-0.5 rounded transition-colors ${
-                                  med.is_ordered 
-                                    ? 'bg-sky-100 text-sky-800 border border-sky-300 font-bold px-1 text-[9px] flex items-center gap-0.5' 
+                                onClick={() => handleToggleRowOrder(med)}
+                                className={`no-print p-0.5 rounded transition-colors whitespace-nowrap ${
+                                  med.is_ordered
+                                    ? 'bg-sky-100 text-sky-800 border border-sky-300 font-bold px-1 text-[9px] flex items-center gap-0.5'
+                                    : isNonInUsoZero
+                                    ? 'text-slate-200 cursor-not-allowed'
+                                    : totDaOrdinare > 0
+                                    ? 'bg-amber-200 text-amber-950 border border-amber-400 font-extrabold px-1 text-[9px] flex items-center gap-0.5 hover:bg-sky-100 hover:text-sky-900'
                                     : 'text-slate-300 hover:text-sky-600 hover:bg-sky-50'
                                 }`}
-                                title={med.is_ordered ? 'Segna come non ordinato' : 'Segna come IN ORDINE'}
+                                title={
+                                  med.is_ordered
+                                    ? `In Ordine${inArrivoTot > 0 ? ` (${inArrivoTot} sc)` : ''} — clicca per togliere`
+                                    : isNonInUsoZero
+                                    ? '0 ospiti attivi: non ordinare (sposta in Non in uso)'
+                                    : totDaOrdinare > 0
+                                    ? `Da ordinare: +${totDaOrdinare} sc in base alla giacenza — clicca per segnare IN ORDINE`
+                                    : 'Segna come IN ORDINE'
+                                }
                               >
                                 <ShoppingCart className="h-3 w-3" />
-                                {med.is_ordered && <span>In Ordine</span>}
+                                {med.is_ordered && (
+                                  <span>In Ordine{inArrivoTot > 0 ? ` (${inArrivoTot})` : ''}</span>
+                                )}
+                                {!med.is_ordered && !isNonInUsoZero && totDaOrdinare > 0 && (
+                                  <span>+{totDaOrdinare}</span>
+                                )}
                               </button>
 
                               {med.hidden && (
