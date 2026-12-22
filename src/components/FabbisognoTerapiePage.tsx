@@ -208,6 +208,18 @@ if (/clexane|enoxaparina|seledie|fraxiparina|innohep/i.test(nome)) {
       return { quantita_31gg: 1, unita: 'pz' };
     }
 
+    if (fr === 'alt' || /gg\s*altern|giorni\s*altern/i.test(nome)) {
+      return { quantita_31gg: qNum * 16, unita: 'cp' };
+    }
+
+    if (/dal\s*lun(?:ed[iì])?\s*al\s*gio/i.test(nome)) {
+      return { quantita_31gg: qNum * 18, unita: 'cp' };
+    }
+
+    if (/dal\s*ven(?:erd[iì])?\s*al\s*dom/i.test(nome)) {
+      return { quantita_31gg: qNum * 13, unita: 'cp' };
+    }
+
     return { quantita_31gg: qNum * 31, unita: 'cp' };
   };
 
