@@ -544,7 +544,7 @@ if (fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome)) {
     }
     // Cerotti, inalatori, puff, spray, creme, pomate, unguenti, gel, clismi vanno in Altro (PRIMA di INIETTABILI)
     if (
-      nome.includes('CER') || nome.includes('CEROTT') || unita === 'cer' ||
+      /\bCER(?:\.|\b)|CEROTT/i.test(nome) || unita === 'cer' ||
       /PUFF|SPRAY|INALAT|RESPIMAT|AEROSOL|\bNEB\.?(?:\s|$)|CREMA|POMATA|\bPOM\.?(?:\s|$)|UNGUENTO|\bUNG\.?(?:\s|$)|\bgel\b|CLISM|MICROCLISM|PERETTA/i.test(nome)
     ) {
       return CATEGORIE_CONFIG.ALTRO;
