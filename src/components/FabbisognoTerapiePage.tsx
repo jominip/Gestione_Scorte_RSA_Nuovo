@@ -36,27 +36,44 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
   const [mediciGiorni, setMediciGiorni] = useState<number>(31);
   const [mediciError, setMediciError] = useState<string | null>(null);
 
-// Trova i pezzi per scatola da medications
+// Trova i pezzi per scatola da medications con fallback sicuro per evitare divisioni errate
   const getPackSize = (nomePrescrizione: string, unita: string) => {
-    if (unita === 'fl' || unita === 'confez') return 1;
-    if (unita === 'penne') return 5; // Insulina: scatola da 5 penne
+    const lower = (nomePrescrizione || '').toLowerCase();
+    const unitLower = (unita || '').toLowerCase();
 
-    const lower = nomePrescrizione.toLowerCase();
-    if (/clexane|enoxaparina/i.test(lower)) return 6; // Clexane: scatola da 6 siringhe preriempite
-    if (/dobetin|cianocobalamina|b12/i.test(lower)) return 5; // Dobetin: scatola da 5 fiale
-    if (unita === 'fiale') return 5; // Default fiale se non specificato
-    if (/fentanil|buprenorfina|transtec|matrifen/i.test(lower) || unita === 'cer') return 5; // Cerotti transdermici: conf da 5
+    // 1. Verifica prima nel database delle scorse (medications) se esiste corrispondenza esatta o parziale
     const medTrovato = medications.find(m => {
       const pa = (m.active_ingredient || m.principio_attivo || '').toLowerCase();
       const nc = (m.commercial_name || m.nome_commerciale || '').toLowerCase();
       return (pa && lower.includes(pa)) || (nc && lower.includes(nc));
     });
 
-    const numPezzi = medTrovato ? Number(medTrovato.pack_size || medTrovato.pezzi_confezione || 0) : 0;
-    if (numPezzi > 0) {
-      return numPezzi;
+    const numPezziDb = medTrovato ? Number(medTrovato.pack_size || medTrovato.pezzi_confezione || 0) : 0;
+    if (numPezziDb > 0) {
+      return numPezziDb;
     }
-    // Default per compresse se non specificato
+
+    // 2. Regole standard di fallback basate sul tipo di farmaco e unità
+    if (unitLower === 'fl' || unitLower === 'confez' || /gtt|gocce|sciropp|collir|crema|pomata|spray|inalat|puff/i.test(lower)) {
+      return 1;
+    }
+    if (unitLower === 'penne' || /insulina|lantus|humalog|novorapid|tresiba|toujeo|abasaglar|fiasp|apidra|levemir|solostar/i.test(lower)) {
+      return 5;
+    }
+    if (/clexane|enoxaparina|seledie|fraxiparina|innohep/i.test(lower)) {
+      return 6;
+    }
+    if (/dobetin|cianocobalamina|b12/i.test(lower) || unitLower === 'fiale' || /fial/i.test(lower)) {
+      return 5;
+    }
+    if (/fentanil|buprenorfina|transtec|matrifen|cerott/i.test(lower) || unitLower === 'cer') {
+      return 5;
+    }
+    if (/bust|sachet|polv/i.test(lower) || unitLower === 'bust') {
+      return 30; // Default comune per bustine
+    }
+
+    // 3. Fallback assoluto per compresse/capsule o unità generiche: 30 pezzi (impedisce il bug di 31 SC)
     return 30;
   };
 
