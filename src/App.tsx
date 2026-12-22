@@ -312,6 +312,7 @@ function MainApp() {
                 onAdd={handleAdd}
                 onDelete={handleDelete}
                 onUpdate={handleUpdate}
+                onOpenOrdini={() => setActiveTab('ordini')}
               />
             )}
                         {activeTab === 'presidi' && !ordiniPresidiOpen && (
