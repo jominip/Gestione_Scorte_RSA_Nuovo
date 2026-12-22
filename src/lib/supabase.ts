@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { appwriteSupabase } from '@/lib/appwrite';
+import { categoriaSpeciale } from '@/lib/topici';
 
 export const USE_APPWRITE = true;
 
