@@ -37,8 +37,65 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
   const [mediciGiorni, setMediciGiorni] = useState<number>(31);
   const [mediciError, setMediciError] = useState<string | null>(null);
 
+  // Categorie standard Armadio Farmacia
+  const CATEGORIE_CONFIG: Record<string, { id: string; label: string; icon: string; ordine: number }> = {
+    COMPRESSE: { id: 'COMPRESSE', label: 'Compresse & Capsule', icon: '💊', ordine: 1 },
+    GOCCE: { id: 'GOCCE', label: 'Gocce & Sciroppi', icon: '💧', ordine: 2 },
+    BUSTINE: { id: 'BUSTINE', label: 'Bustine & Polveri', icon: '📦', ordine: 3 },
+    INIETTABILI: { id: 'INIETTABILI', label: 'Fiale, Flaconi & Insuline', icon: '💉', ordine: 4 },
+    ALTRO: { id: 'ALTRO', label: 'Altro (Cerotti, Inalatori, Presidi)', icon: '🩹', ordine: 5 },
+  };
+
+  // Gestione Persistenza Override Manuali (Categoria e Pezzi per Scatola)
+  const STORAGE_KEY = 'fabbisogno_manual_overrides_v1';
+  const [manualOverrides, setManualOverrides] = useState<Record<string, { categoria?: string; packSize?: number }>>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const aggiornaOverride = (farmacoKey: string, campo: 'categoria' | 'packSize', valore: any) => {
+    setManualOverrides(prev => {
+      const nuovo = {
+        ...prev,
+        [farmacoKey]: {
+          ...(prev[farmacoKey] || {}),
+          [campo]: valore
+        }
+      };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(nuovo));
+      } catch (e) {
+        console.error('Errore salvataggio override fabbisogno:', e);
+      }
+      return nuovo;
+    });
+  };
+
+  const resetOverride = (farmacoKey: string) => {
+    setManualOverrides(prev => {
+      const nuovo = { ...prev };
+      delete nuovo[farmacoKey];
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(nuovo));
+      } catch (e) {
+        console.error('Errore reset override fabbisogno:', e);
+      }
+      return nuovo;
+    });
+  };
+
 // Trova i pezzi per scatola da medications (match nome + dosaggio, ignora default DB = 1)
   const getPackSize = (nomePrescrizione: string, unita: string) => {
+    // 0. Priorità assoluta ad eventuale correzione manuale salvata
+    const overridePack = manualOverrides[nomePrescrizione]?.packSize;
+    if (typeof overridePack === 'number' && overridePack > 0) {
+      return overridePack;
+    }
+
     const lower = (nomePrescrizione || '').toLowerCase();
     const unitLower = (unita || '').toLowerCase();
 
