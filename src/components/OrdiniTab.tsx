@@ -614,6 +614,9 @@ const handleCompilaDaTerapie = async () => {
                             {item.inOrderAcc > 0 && item.inOrderNonAcc > 0 ? ' ·' : ''}
                             {item.inOrderNonAcc > 0 ? ` non ${item.inOrderNonAcc}` : ''}
                             {item.inOrderAcc === 0 && item.inOrderNonAcc === 0 ? ' sì' : ''}
+                            {item.orderAcc === 0 && item.orderNonAcc === 0 && (item.targAcc > 0 || item.targNonAcc > 0)
+                              ? ' (già coperto)'
+                              : ''}
                           </span>
                           <button
                             type="button"
