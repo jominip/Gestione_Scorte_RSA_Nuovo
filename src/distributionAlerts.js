@@ -7,6 +7,76 @@
 
 import { calcolaFabbisognoDaTerapie } from './calcScorte';
 import { formattaNomeStandard } from './medicationMapping';
+import { categoriaSpeciale } from './lib/topici';
+
+const STORAGE_KEY_OVERRIDES = 'fabbisogno_manual_overrides_v1';
+
+const normDosaggioConfronto = (s) =>
+  String(s || '')
+    .toLowerCase()
+    .replace(/(\d)\.(\d{3})(?!\d)/g, '$1$2')
+    .replace(/\s+/g, '')
+    .replace(/,/g, '.')
+    .replace(/u\.?i\.?/g, 'ui');
+
+const escapeRx = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const estraiTokensNome = (raw) =>
+  String(raw || '')
+    .toLowerCase()
+    .split(/[\/(),]/)
+    .map((t) => t.trim())
+    .filter((t) => t && t !== '—' && t.length >= 3);
+
+function leggiManualOverrides() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_OVERRIDES);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function trovaOverridePackSize(med, manualOverrides) {
+  if (!manualOverrides || typeof manualOverrides !== 'object') return 0;
+  const tokensPa = estraiTokensNome(med.active_ingredient);
+  const tokensNc = estraiTokensNome(med.commercial_name);
+  const tokensTutti = [...tokensPa, ...tokensNc];
+  if (tokensTutti.length === 0) return 0;
+
+  const dosRaw = String(med.dosage || '').trim();
+  const dosClean = dosRaw && dosRaw !== '—' ? normDosaggioConfronto(dosRaw) : '';
+  const dosRegex = dosClean
+    ? new RegExp(`(^|[^0-9.])${escapeRx(dosClean)}(?![0-9/])`, 'i')
+    : null;
+
+  for (const [k, ov] of Object.entries(manualOverrides)) {
+    const pk = Number(ov?.packSize || 0);
+    if (pk <= 0) continue;
+    const kLow = k.toLowerCase();
+    const matchNome = tokensTutti.some((t) => kLow.includes(t));
+    if (!matchNome) continue;
+    if (dosRegex && !dosRegex.test(normDosaggioConfronto(kLow))) continue;
+    return pk;
+  }
+  return 0;
+}
+
+function getPackSizePerArmadio(med, unita, manualOverrides) {
+  const overridePack = trovaOverridePackSize(med, manualOverrides);
+  if (overridePack > 0) return overridePack;
+
+  const info = `${med.active_ingredient || ''} ${med.commercial_name || ''} ${med.item_type || ''}`.toLowerCase();
+  const unitLower = String(unita || '').toLowerCase();
+  if (unitLower === 'fl' || unitLower === 'confez' || /gocce|gtt|sciropp|collir|oftalm|crema|pomata|unguento|\bgel\b|spray|inalat|respimat|aerosol|puff|clism/i.test(info)) return 1;
+  if (unitLower === 'penne' || /insulina|lantus|humalog|novorapid|tresiba|toujeo|abasaglar|fiasp|apidra|levemir|solostar/i.test(info)) return 5;
+  if (/clexane|enoxaparina|seledie|fraxiparina/i.test(info)) return /6000|8000|10000/.test(info) ? 10 : 6;
+  if (/dobetin|cianocobalamina/i.test(info) || unitLower === 'fiale' || /fial/i.test(info)) return 5;
+  if (/fentanil|buprenorfina|transtec|matrifen|cerott/i.test(info) || unitLower === 'cer') return 5;
+  const pSize = Number(med.pack_size || med.pezzi_confezione || 0);
+  if (pSize > 1) return pSize;
+  return 30;
+}
 
 const STORAGE_KEY_CONFERMA = 'rsa_distribuzione_ack_v1';
 
