@@ -186,10 +186,11 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
     f = f.replace(/\bCOMPRESSE\b|\bCOMPRESSA\b/g, 'CP');
     f = f.replace(/\bGOCCE\b/g, 'GTT');
     f = f.replace(/\bFLACONI\b|\bFLACONE\b/g, 'FL');
-    f = f.replace(/\bFIALE\b|\bFIALA\b/g, 'F');
 
-    // Unifica righe duplicate che differiscono solo per la quantità somministrata (es. 1PUFF / 2PUFF -> PUFF, 1CER. -> CER)
+    // Unifica righe duplicate che differiscono solo per la quantità somministrata (es. 1PUFF / 2PUFF -> PUFF, 1CER. -> CER, 1 FIALA / 1FIALA -> F)
     f = f.replace(/(^|[^\d.,/\-])(?:[1-9]|1[0-9]|20)\s*(PUFF|SPRAY|CP|CPR|CPS|CER|CEROTT[IO]?|FL|FIAL[AE]?|BUST|GTT|SIR)(?:\.|\b)/gi, '$1$2');
+
+    f = f.replace(/\bFIALE\b|\bFIALA\b/g, 'F');
 
     // Unità di dosaggio combinate in minuscolo (es. 2mg/ml)
     f = f.replace(/(\d+(?:[.,]\d+)?)\s*(MG\/ML|MCG\/ML)\b/g, '$1$2'.toLowerCase());
