@@ -18,7 +18,7 @@ function getStoredOverrides() {
  */
 function getPackSizeLocale(nomeFarmaco) {
   const lower = (nomeFarmaco || '').toLowerCase();
-  if (/fl|flacone|flaconi|gtt|gocce|puff|spray|inalat|respimat|aerosol|\bneb\.?(?:\s|$)|\bcoll(?:\.|\b)|collir|oftalm|crema|pomata|\bpom\.?(?:\s|$)|unguento|\bung\.?(?:\s|$)|\bgel\b|clism|microclism|peretta|sciropp|\bsci\.?(?:\s|$)|\bscir\.?(?:\s|$)|\bsoluz|\bsol\.(?:\s|$)|\bsosp/i.test(lower)) return 1;
+  if (/\d*\s*fl\b|flacone|flaconi|gtt|gocce|puff|spray|inalat|respimat|aerosol|\bneb\.?(?:\s|$)|\bcoll(?:\.|\b)|collir|oftalm|crema|pomata|\bpom\.?(?:\s|$)|unguento|\bung\.?(?:\s|$)|\bgel\b|clism|microclism|peretta|sciropp|\bsci\.?(?:\s|$)|\bscir\.?(?:\s|$)|\bsoluz|\bsol\.(?:\s|$)|\bsosp/i.test(lower)) return 1;
   if (/insulina|lantus|novorapid|humalog|toujeo|tresiba|abasaglar|fiasp|apidra|levemir|solostar|flexpen|kwikpen/i.test(lower)) return 5;
   if (/clexane|enoxaparina/i.test(lower)) return /6000|8000|10000/.test(lower) ? 10 : 6;
   if (/dobetin|cianocobalamina|b12/i.test(lower)) return 5;
