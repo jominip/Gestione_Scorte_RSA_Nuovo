@@ -207,7 +207,9 @@ function MainApp() {
     }
   };
 
-  const lowStockCount = medications.filter((m) => !m.hidden && needsOrder(m)).length;
+  const lowStockCount = medications.filter(
+    (m) => !m.hidden && m.category === 'farmaco' && needsOrder(m)
+  ).length;
 
     const tabs: { id: Tab; label: string; icon: React.ReactNode; badge?: number }[] = [
     { id: 'farmacia', label: 'Armadio Farmacia', icon: <Warehouse className="h-4 w-4" /> },
