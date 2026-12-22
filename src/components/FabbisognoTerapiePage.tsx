@@ -814,16 +814,67 @@ if (fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome)) {
                         const scACC = accPT + acc1 + acc2 + acc3 + accPL;
                         const scNonACC = nonPT + non1 + non2 + non3 + nonPL;
                         const scTot = scPT + sc1 + sc2 + sc3 + scPL;
+const hasOverride = Boolean(manualOverrides[item.principioAttivo]);
 
                         return (
                           <React.Fragment key={`${gruppo.id}-${index}`}>
                             <tr className="hover:bg-slate-50/80 transition-colors">
-                              <td className="px-4 py-3 font-semibold text-slate-900">
-                                {item.principioAttivo}
+                              <td className="px-4 py-2.5">
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                  <span className="font-semibold text-slate-900 leading-tight">
+                                    {item.principioAttivo}
+                                  </span>
+
+                                  {/* Selettore rapido categoria + tasto reset */}
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <select
+                                      value={manualOverrides[item.principioAttivo]?.categoria || gruppo.id}
+                                      onChange={(e) => aggiornaOverride(item.principioAttivo, 'categoria', e.target.value)}
+                                      className="text-[11px] font-medium bg-white border border-slate-200 hover:border-teal-400 text-slate-700 rounded-md px-1.5 py-0.5 focus:outline-none focus:ring-1 focus:ring-teal-500 cursor-pointer shadow-xs"
+                                      title="Cambia categoria armadio (salvato per sempre)"
+                                    >
+                                      {Object.values(CATEGORIE_CONFIG).map(c => (
+                                        <option key={c.id} value={c.id}>
+                                          {c.icon} {c.label}
+                                        </option>
+                                      ))}
+                                    </select>
+
+                                    {hasOverride && (
+                                      <button
+                                        type="button"
+                                        onClick={() => resetOverride(item.principioAttivo)}
+                                        className="p-1 text-slate-400 hover:text-red-500 rounded transition-colors"
+                                        title="Ripristina valori automatici"
+                                      >
+                                        <RotateCcw className="h-3 w-3" />
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
                               </td>
-                          <td className="px-2 py-3 text-center text-slate-400 font-mono">
-                            {packSize}
-                          </td>
+
+                              {/* Pezzi per scatola modificabili al volo */}
+                              <td className="px-2 py-2.5 text-center">
+                                <input
+                                  type="number"
+                                  min="1"
+                                  max="999"
+                                  value={packSize}
+                                  onChange={(e) => {
+                                    const val = parseInt(e.target.value, 10);
+                                    if (!isNaN(val) && val > 0) {
+                                      aggiornaOverride(item.principioAttivo, 'packSize', val);
+                                    }
+                                  }}
+                                  className={`w-12 text-center font-mono text-xs py-0.5 px-1 rounded border transition-colors ${
+                                    manualOverrides[item.principioAttivo]?.packSize
+                                      ? 'border-teal-500 bg-teal-50/70 text-teal-900 font-black ring-1 ring-teal-400'
+                                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 focus:bg-white focus:border-teal-500'
+                                  }`}
+                                  title="Pezzi per scatola (modifica e salva per sempre)"
+                                />
+                              </td>
 <td className={`px-3 py-3 text-center font-bold ${scPT > 0 ? 'text-slate-900 bg-slate-50' : 'text-slate-300'}`}>
                             {scPT > 0 ? `${scPT} SC` : '—'}
                           </td>
