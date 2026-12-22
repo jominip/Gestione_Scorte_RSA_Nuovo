@@ -194,7 +194,13 @@ if (/clexane|enoxaparina|seledie|fraxiparina|innohep/i.test(nome)) {
       return { quantita_31gg: qNum * 31, unita: 'cer' };
     }
 
-    if (/gtt|gocce|puff|spray|inalat|collir|sciropp/i.test(nome)) {
+    // Lattulosio sciroppo (Prontuario: flacone 200 ml)
+    if (/lattulosio|lattulac|portolac|duphalac|laevolac/i.test(nome) && !/bust|sachet|polv/i.test(nome)) {
+      const flaconi = qNum >= 5 ? Math.max(1, Math.ceil((qNum * 31) / 200)) : 1;
+      return { quantita_31gg: flaconi, unita: 'fl' };
+    }
+
+    if (/gtt|gocce|puff|spray|inalat|collir|sciropp|\bsci\.?(?:\s|$)|\bscir\.?(?:\s|$)|\bsoluz|\bsol\.(?:\s|$)|\bsosp/i.test(nome)) {
       return { quantita_31gg: 1, unita: 'confez' };
     }
 
