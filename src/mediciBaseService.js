@@ -244,19 +244,34 @@ const overrides = getStoredOverrides();
     };
 
     if (tDatiOspite && tDatiOspite.grid) {
-      // 1. Terapie Fronte (Orali)
+      const isBandaEsclusa = (bRiga) => {
+        if (!bRiga || bRiga.k !== 'b') return false;
+        if (bRiga.so === 1) return true;
+        const tit = String(bRiga.t || '').toUpperCase();
+        return /\bS\.?\s*O(?:\.|\b)|AL\s+BISOGNO|ENTERALE|FORTIMEL/i.test(tit);
+      };
+      const isProdottoEscluso = (nomeUp) =>
+        /FORTIMEL|ENTERALE|NUTRISON|FRESUBIN|NUTRIDRINK|CUBITAN|MERITENE|DIASIP|RESOURCE|ENSURE|SONDINO/.test(nomeUp);
+
+      // 1. Terapie Fronte (Orali - escluso S.O. ed Enterale)
       const terapieF = Array.isArray(tDatiOspite.grid.f)
         ? tDatiOspite.grid.f
         : Object.values(tDatiOspite.grid.f || {});
 
+      let isSezioneEsclusaF = false;
       terapieF.forEach(riga => {
-        if (!riga || (riga.k && riga.k !== 'd')) return;
+        if (!riga) return;
+        if (riga.k === 'b') {
+          isSezioneEsclusaF = isBandaEsclusa(riga);
+          return;
+        }
+        if (isSezioneEsclusaF || (riga.k && riga.k !== 'd')) return;
         if (isTerapiaScaduta(riga.f)) return;
         const nomeFarmaco = (riga.n || riga.nome || '').trim();
         if (!nomeFarmaco) return;
 
         const nomeUpper = nomeFarmaco.toUpperCase();
-        if (nomeUpper.includes('FORTIMEL') || nomeUpper.includes('ENTERALE')) return;
+        if (isProdottoEscluso(nomeUpper)) return;
 
         const dosaggio = (riga.d || riga.dosaggio || '').trim();
         const nomeCompletoFarmaco = `${nomeFarmaco} ${dosaggio}`.trim();
@@ -272,7 +287,7 @@ const overrides = getStoredOverrides();
         }
       });
 
-      // 2. Terapie Retro (Altre vie - escluso S.O.)
+      // 2. Terapie Retro (Altre vie - escluso S.O. ed Enterale)
       const terapieR = Array.isArray(tDatiOspite.grid.r)
         ? tDatiOspite.grid.r
         : Object.values(tDatiOspite.grid.r || {});
@@ -281,7 +296,7 @@ const overrides = getStoredOverrides();
       terapieR.forEach(riga => {
         if (!riga) return;
         if (riga.k === 'b') {
-          isSezioneSO = Boolean(riga.so === 1 || (riga.t && riga.t.toUpperCase().includes('S.O.')));
+          isSezioneSO = isBandaEsclusa(riga);
           return;
         }
         if (isSezioneSO || (riga.k && riga.k !== 'd')) return;
@@ -291,7 +306,7 @@ const overrides = getStoredOverrides();
         if (!nomeFarmaco) return;
 
         const nomeUpper = nomeFarmaco.toUpperCase();
-        if (nomeUpper.includes('FORTIMEL') || nomeUpper.includes('ENTERALE')) return;
+        if (isProdottoEscluso(nomeUpper)) return;
 
         const dosaggio = (riga.d || riga.dosaggio || '').trim();
         const nomeCompletoFarmaco = `${nomeFarmaco} ${dosaggio}`.trim();
