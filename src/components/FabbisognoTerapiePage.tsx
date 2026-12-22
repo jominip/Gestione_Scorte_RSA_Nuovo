@@ -492,6 +492,7 @@ if (fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome)) {
           const terapieF = val.grid.f || [];
           terapieF.forEach((item: any) => {
             if (item.k === 'd' && item.n && item.n.trim()) {
+              if (isTerapiaScaduta(item.f)) return;
               const resDose = calcolaDoseFarmaco(item);
               if (!resDose) return;
 
