@@ -170,7 +170,8 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
     if (/clexane|enoxaparina/i.test(lower)) return /6000|8000|10000/.test(lower) ? 10 : 6;
     if (/dobetin|cianocobalamina|b12/i.test(lower) || unitLower === 'fiale') return 5;
     if (/fentanil|buprenorfina|transtec|matrifen|cerott/i.test(lower) || unitLower === 'cer') return 5;
-    if (/gtt|gocce|puff|spray|inalat|collir|crema|pomata|sciropp|\bsci\.?(?:\s|$)|\bsoluz|\bsol\.(?:\s|$)|\bsosp/i.test(lower)) return 1;
+    // Riconosce tutte le forme multidose (colliri abbreviati COLL./COLL, gocce, spray, creme, sciroppi, clismi)
+    if (/gtt|gocce|puff|spray|inalat|aerosol|neb|\bcoll(?:\.|\b)|collir|oftalm|crema|pomata|\bpom\.?|unguento|\bung\.?|gel|clism|microclism|peretta|sciropp|\bsci\.?(?:\s|$)|\bscir\.?(?:\s|$)|\bsoluz|\bsol\.(?:\s|$)|\bsosp/i.test(lower)) return 1;
 
     // 3. Default compresse/capsule/bustine: 30 pezzi (impedisce 31/1 = 31 SC)
     return 30;
