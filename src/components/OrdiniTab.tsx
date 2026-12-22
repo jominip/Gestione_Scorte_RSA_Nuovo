@@ -6,9 +6,7 @@ import { isAntibiotic } from '@/lib/antibiotics';
 import { categoriaSpeciale, ORDINE_CATEGORIE_SPECIALI } from '@/lib/topici';
 import FabbisognoTerapiePage from './FabbisognoTerapiePage';
 import { caricaStatoTerapie } from '../statoService';
-import { estraiTerapieDaAppwrite } from '../distributionAlerts';
-import { calcolaFabbisognoDaTerapie } from '../calcScorte';
-import { formattaNomeStandard } from '../medicationMapping';
+import { calcolaOrdiniDaGiacenza } from '../distributionAlerts';
 type Props = {
   medications: Medication[];
   onMedicationUpdated?: () => void;
