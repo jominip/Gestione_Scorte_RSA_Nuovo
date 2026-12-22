@@ -201,7 +201,21 @@ export function estraiTerapieDaAppwrite(resData) {
       }
       const regimeOspite = isAcc ? 'ACC' : 'NON_ACC';
 
-(val.grid?.f || []).forEach(item => {
+const isBandaEsclusa = (bItem) => {
+        if (!bItem || bItem.k !== 'b') return false;
+        if (bItem.so === 1) return true;
+        const tit = String(bItem.t || '').toUpperCase();
+        return /\bS\.?\s*O(?:\.|\b)|AL\s+BISOGNO|ENTERALE|FORTIMEL/i.test(tit);
+      };
+
+      let isSezioneEsclusaF = false;
+      (val.grid?.f || []).forEach(item => {
+        if (item.k === 'b') {
+          isSezioneEsclusaF = isBandaEsclusa(item);
+          return;
+        }
+        if (isSezioneEsclusaF) return;
+
         if (item.k === 'd' && item.n && item.n.trim()) {
           const dose = calcolaDoseFarmaco(item);
           if (dose) {
@@ -219,7 +233,7 @@ export function estraiTerapieDaAppwrite(resData) {
       let isSezioneSO = false;
       (val.grid?.r || []).forEach(item => {
         if (item.k === 'b') {
-          isSezioneSO = Boolean(item.so === 1 || (item.t && item.t.toUpperCase().includes('S.O.')));
+          isSezioneSO = isBandaEsclusa(item);
           return;
         }
         if (isSezioneSO) return;
