@@ -934,17 +934,97 @@ export default function InventoryTab({
     });
   };
 
+  const buildOrderUpdatePayload = (m: any) => {
+    const info = category === 'farmaco' ? ordiniDaGiacenza.byId[m.id] : undefined;
+    const def = getOrderDeficit(m);
+    const addAcc = info ? info.orderAcc : def.orderAcc;
+    const addNon = info ? info.orderNonAcc : def.orderNonAcc;
+    const prevAcc = m.is_ordered ? (Number(m.ordered_acc) || 0) : 0;
+    const prevNon = m.is_ordered ? (Number(m.ordered_non_acc) || 0) : 0;
+
+    return {
+      is_ordered: true,
+      ordered_acc: prevAcc + addAcc,
+      ordered_non_acc: prevNon + addNon,
+      ...(info && info.hasTerapiaFissa
+        ? { targ_acc: info.targAcc, targ_non_acc: info.targNonAcc }
+        : {}),
+      updated_at: new Date().toISOString(),
+    };
+  };
+
+  const handleToggleRowOrder = (med: any) => {
+    handleProtectedAction(async () => {
+      setOrderActionMsg(null);
+      if (med.is_ordered) {
+        await handleUpdateVirtualOrDb(med, {
+          is_ordered: false,
+          ordered_acc: 0,
+          ordered_non_acc: 0,
+        });
+        return;
+      }
+
+      const info = category === 'farmaco' ? ordiniDaGiacenza.byId[med.id] : undefined;
+      if (info?.isNonInUso) {
+        setOrderActionMsg(
+          `"${med.active_ingredient}" risulta a 0 ospiti attivi: non deve partire in ordine. Spostalo in "Non in uso".`
+        );
+        return;
+      }
+
+      const payload = buildOrderUpdatePayload(med);
+      await handleUpdateVirtualOrDb(med, payload);
+      const qTot = (Number(payload.ordered_acc) || 0) + (Number(payload.ordered_non_acc) || 0);
+      setOrderActionMsg(
+        qTot > 0
+          ? `"${med.active_ingredient}" segnato IN ORDINE (${qTot} sc).`
+          : `"${med.active_ingredient}" segnato IN ORDINE.`
+      );
+    });
+  };
+
+  const handleSendAllOrdersFromArmadio = () => {
+    handleProtectedAction(async () => {
+      const daInviare = ordiniDaGiacenza.list.filter((e) => !e.med.isProntuarioVirtual);
+      if (daInviare.length === 0) return;
+      setSendingOrders(true);
+      setOrderActionMsg(null);
+      try {
+        for (const entry of daInviare) {
+          await onUpdate(entry.id, buildOrderUpdatePayload(entry.med));
+        }
+        setShowDaOrdinareModal(false);
+        setOrderActionMsg(`${daInviare.length} farmaci segnati IN ORDINE in base alla giacenza reale.`);
+      } catch (err) {
+        console.error('Errore invio ordini da armadio:', err);
+        setOrderActionMsg('Errore durante il salvataggio degli ordini. Riprova.');
+      } finally {
+        setSendingOrders(false);
+      }
+    });
+  };
+
   const handleMarkSelectedOrdered = () => {
     handleProtectedAction(async () => {
       const toMark = fullList.filter(
         (m) => selectedIds.includes(m.id) && !m.isProntuarioVirtual && !m.is_ordered
       );
       if (toMark.length === 0) return;
+      setOrderActionMsg(null);
       try {
+        let skipped = 0;
         for (const m of toMark) {
-          await onUpdate(m.id, { is_ordered: true, updated_at: new Date().toISOString() });
+          if (category === 'farmaco' && ordiniDaGiacenza.byId[m.id]?.isNonInUso) {
+            skipped += 1;
+            continue;
+          }
+          await onUpdate(m.id, buildOrderUpdatePayload(m));
         }
         setSelectedIds([]);
+        if (skipped > 0) {
+          setOrderActionMsg(`${skipped} voci a 0 ospiti attivi saltate (da spostare in "Non in uso").`);
+        }
       } catch (err) {
         console.error('Errore segna in ordine:', err);
       }
