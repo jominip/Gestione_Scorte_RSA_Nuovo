@@ -31,7 +31,21 @@ export function calcolaFabbisognoDaTerapie(terapieList = []) {
         fabbisognoACC: 0,
         fabbisognoNonACC: 0,
         unita: item.unita || 'cp',
-        piani: {
+piani: {
+          PT: 0,
+          '1': 0,
+          '2': 0,
+          '3': 0,
+          PL: 0
+        },
+        pianiAcc: {
+          PT: 0,
+          '1': 0,
+          '2': 0,
+          '3': 0,
+          PL: 0
+        },
+        pianiNonAcc: {
           PT: 0,
           '1': 0,
           '2': 0,
@@ -54,6 +68,14 @@ export function calcolaFabbisognoDaTerapie(terapieList = []) {
       fabbisognoMappa[chiaveUnivoca].piani[p] += quantitaNecessaria31Gionali;
     } else {
       fabbisognoMappa[chiaveUnivoca].piani[p] = quantitaNecessaria31Gionali;
+    }
+    const targetRegimePiani = isAcc
+      ? fabbisognoMappa[chiaveUnivoca].pianiAcc
+      : fabbisognoMappa[chiaveUnivoca].pianiNonAcc;
+    if (targetRegimePiani[p] !== undefined) {
+      targetRegimePiani[p] += quantitaNecessaria31Gionali;
+    } else {
+      targetRegimePiani[p] = quantitaNecessaria31Gionali;
     }
 
     fabbisognoMappa[chiaveUnivoca].dettaglioOspiti.push({
