@@ -1795,6 +1795,154 @@ const handleMoveToNonInUso = async () => {
         </div>
       )}
 
+{orderActionMsg && (
+        <div className="no-print flex items-center justify-between gap-2 rounded-xl border border-sky-300 bg-sky-50 px-3 py-2 text-xs text-sky-900 font-semibold">
+          <span>{orderActionMsg}</span>
+          <button
+            type="button"
+            onClick={() => setOrderActionMsg(null)}
+            className="p-0.5 rounded hover:bg-sky-100 text-sky-700"
+            title="Chiudi avviso"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {showDaOrdinareModal && category === 'farmaco' && (
+        <div className="no-print fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full p-6 space-y-4 max-h-[85vh] flex flex-col border border-slate-200">
+            <div className="flex items-center justify-between border-b pb-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <span>Farmaci da Ordinare in base alla Giacenza Armadio</span>
+                  <span className="bg-sky-100 text-sky-800 text-xs px-2 py-0.5 rounded-full font-extrabold">
+                    {ordiniDaGiacenza.list.length}
+                  </span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Confronto tra giacenza totale (PT+1+2+3+PL) e fabbisogno 31gg/target, al netto di &quot;In Ordine&quot; ed esclusi i farmaci a 0 ospiti.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowDaOrdinareModal(false)}
+                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="overflow-auto flex-1 border border-slate-100 rounded-xl">
+              <table className="w-full text-xs text-left border-collapse">
+                <thead className="bg-slate-50 sticky top-0 border-b border-slate-200 font-semibold text-slate-700">
+                  <tr>
+                    <th className="px-3 py-2">Farmaco / Dosaggio</th>
+                    <th className="px-3 py-2 text-center">Giacenza TOT</th>
+                    <th className="px-3 py-2 text-center">Target (ACC/NON)</th>
+                    <th className="px-3 py-2 text-center">In Arrivo</th>
+                    <th className="px-3 py-2 text-center">Da Ordinare</th>
+                    <th className="px-3 py-2 text-right">Azione</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {ordiniDaGiacenza.list.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-3 py-6 text-center text-slate-400">
+                        Tutti i farmaci attivi risultano coperti dalla giacenza attuale o già in ordine.
+                      </td>
+                    </tr>
+                  ) : (
+                    ordiniDaGiacenza.list.map((entry) => (
+                      <tr key={entry.id} className={entry.isUrgent ? 'bg-amber-50/70 hover:bg-amber-100/70' : 'hover:bg-slate-50'}>
+                        <td className="px-3 py-2">
+                          <div className="font-bold text-slate-900 flex items-center gap-1.5">
+                            <span>{entry.med.active_ingredient}</span>
+                            {entry.isUrgent && (
+                              <span className="bg-rose-100 text-rose-800 px-1.5 py-0.5 rounded text-[10px] font-extrabold">
+                                {entry.giorniAutonomia < 999 ? `${entry.giorniAutonomia} gg` : 'URGENTE'}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            {[entry.med.dosage, entry.med.item_type, entry.med.commercial_name]
+                              .filter((v) => v && v !== '—')
+                              .join(' · ')}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2 text-center font-bold text-slate-800">
+                          {entry.giacenza} sc
+                        </td>
+                        <td className="px-3 py-2 text-center text-slate-700">
+                          {entry.targAcc} / {entry.targNonAcc}
+                        </td>
+                        <td className="px-3 py-2 text-center text-sky-700 font-semibold">
+                          {entry.inOrderAcc + entry.inOrderNonAcc > 0
+                            ? `${entry.inOrderAcc + entry.inOrderNonAcc} sc`
+                            : '—'}
+                        </td>
+                        <td className="px-3 py-2 text-center font-extrabold text-teal-800">
+                          +{entry.totalToOrder} sc
+                          <div className="text-[10px] font-normal text-slate-500">
+                            {entry.orderAcc > 0 ? `ACC ${entry.orderAcc}` : ''}
+                            {entry.orderAcc > 0 && entry.orderNonAcc > 0 ? ' · ' : ''}
+                            {entry.orderNonAcc > 0 ? `NON ${entry.orderNonAcc}` : ''}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2 text-right">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleRowOrder(entry.med)}
+                            className="btn-secondary text-[11px] py-1 px-2.5 bg-sky-50 border-sky-300 text-sky-900 hover:bg-sky-100 whitespace-nowrap"
+                          >
+                            Segna In Ordine (+{entry.totalToOrder})
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t">
+              <button
+                type="button"
+                onClick={() => setShowDaOrdinareModal(false)}
+                className="btn-secondary text-xs"
+              >
+                Chiudi
+              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {ordiniDaGiacenza.list.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={sendingOrders}
+                    onClick={handleSendAllOrdersFromArmadio}
+                    className="btn-secondary text-xs bg-sky-50 border-sky-300 text-sky-900 hover:bg-sky-100 font-bold"
+                  >
+                    <ShoppingCart className="h-3.5 w-3.5" />
+                    <span>{sendingOrders ? 'Salvataggio...' : `Segna Tutti In Ordine (${ordiniDaGiacenza.list.length})`}</span>
+                  </button>
+                )}
+                {onOpenOrdini && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowDaOrdinareModal(false);
+                      onOpenOrdini();
+                    }}
+                    className="btn-primary text-xs font-bold"
+                  >
+                    Apri Lista Ordini
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="printable-inventory-section space-y-3">
         <div className="no-print flex items-center justify-between">
           <h2 className="text-lg font-bold text-slate-900">
@@ -1809,6 +1957,26 @@ const handleMoveToNonInUso = async () => {
               >
                 <ShoppingCart className="h-3.5 w-3.5" />
                 Segna In Ordine ({selectedIds.length})
+              </button>
+            )}
+            {category === 'farmaco' && (
+              <button
+                type="button"
+                onClick={() => setShowDaOrdinareModal(true)}
+                className={`btn-secondary text-xs py-1.5 px-3 flex items-center gap-1.5 font-bold ${
+                  ordiniDaGiacenza.list.length > 0
+                    ? 'bg-sky-50 border-sky-300 text-sky-900 hover:bg-sky-100'
+                    : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                }`}
+                title="Vedi farmaci sotto fabbisogno da ordinare in base alla giacenza armadio"
+              >
+                <ShoppingCart className="h-3.5 w-3.5 text-sky-700" />
+                <span>Da ordinare</span>
+                {ordiniDaGiacenza.list.length > 0 && (
+                  <span className="bg-sky-600 text-white text-[10px] px-1.5 py-0.2 rounded-full font-extrabold">
+                    {ordiniDaGiacenza.list.length}
+                  </span>
+                )}
               </button>
             )}
             {category === 'farmaco' && (
