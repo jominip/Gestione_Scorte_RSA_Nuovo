@@ -126,6 +126,16 @@ const overrides = getStoredOverrides();
         return { scatole: Math.ceil(penne / pack), packSize: pack, fabbisogno: penne };
       }
 
+      // 1b. Terapie plurimensili / annuali (es. ENANTONE 1FL OGNI 3 MESI, ogni 4/6 mesi, trimestrale, ev >= 60)
+      const isPluriMensile =
+        /ogni\s*(?:[2-9]|1[0-2])\s*mes[ei]|bimestr|trimestr|quadrimestr|semestr|annual|ogni\s*(?:60|90|120|180|365)\s*(?:gg|giorn)|1\s*(?:v\.?|volta)\s*(?:all['\s]*anno|\/anno)/i.test(lower) ||
+        (typeof riga.ev === 'number' && riga.ev >= 60);
+      if (isPluriMensile) {
+        const isFialaOFlacone = /\d*\s*(?:fl|flac|fial|sir|siring)\b|fiale?|flacone?/i.test(lower);
+        const pack = isFialaOFlacone ? (overridePack || 1) : (overridePack || getPackSizeLocale(nomeCompletoFarmaco));
+        return { scatole: 1, packSize: pack, fabbisogno: 1 };
+      }
+
       // 2. Dibase / Vitamina D
       if (/dibase|colecalciferolo|vitamina\s*d/i.test(lower)) {
         if (/gtt|gocce/i.test(lower)) {
