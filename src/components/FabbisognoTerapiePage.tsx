@@ -238,6 +238,15 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
       return { quantita_31gg: penne, unita: 'penne' };
     }
 
+    // Terapie plurimensili / annuali (es. ENANTONE 1FL OGNI 3 MESI, ogni 4/6 mesi, trimestrale, ev >= 60)
+    const isPluriMensile =
+      /ogni\s*(?:[2-9]|1[0-2])\s*mes[ei]|bimestr|trimestr|quadrimestr|semestr|annual|ogni\s*(?:60|90|120|180|365)\s*(?:gg|giorn)|1\s*(?:v\.?|volta)\s*(?:all['\s]*anno|\/anno)/i.test(nome) ||
+      (typeof item.ev === 'number' && item.ev >= 60);
+    if (isPluriMensile) {
+      const isFialaOFlacone = /\d*\s*(?:fl|flac|fial|sir|siring)\b|fiale?|flacone?/i.test(nome);
+      return { quantita_31gg: 1, unita: isFialaOFlacone ? 'fl' : 'cp' };
+    }
+
 // Riconoscimento frequenza settimanale anche dai giorni della settimana
     const isSettimanale = /settiman|1\s*v.*sett|ogni\s*7|luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|sabato|domenica/i.test(nome) || fr === 's1';
 
