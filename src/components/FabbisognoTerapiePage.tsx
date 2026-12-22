@@ -948,11 +948,12 @@ if (fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome)) {
                               {/* Pezzi per scatola modificabili al volo */}
                               <td className="px-2 py-2.5 text-center">
                                 <input
-                                  type="number"
-                                  min="1"
-                                  max="999"
-                                  value={packSize}
-                                  onChange={(e) => {
+                                    type="number"
+                                    min="0"
+                                    max="999"
+                                    value={data.isOverridden ? data.sc : (data.sc > 0 ? data.sc : '')}
+                                    placeholder="—"
+                                    onChange={(e) => {
                                     const val = parseInt(e.target.value, 10);
                                     if (!isNaN(val) && val > 0) {
                                       aggiornaOverride(item.principioAttivo, 'packSize', val);
