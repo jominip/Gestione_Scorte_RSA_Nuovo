@@ -541,6 +541,13 @@ if (fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome)) {
     ) {
       return CATEGORIE_CONFIG.GOCCE;
     }
+    // Cerotti, inalatori, puff, spray, creme, pomate, unguenti, gel, clismi vanno in Altro (PRIMA di INIETTABILI)
+    if (
+      nome.includes('CER') || nome.includes('CEROTT') || unita === 'cer' ||
+      /PUFF|SPRAY|INALAT|RESPIMAT|AEROSOL|\bNEB\.?(?:\s|$)|CREMA|POMATA|\bPOM\.?(?:\s|$)|UNGUENTO|\bUNG\.?(?:\s|$)|\bgel\b|CLISM|MICROCLISM|PERETTA/i.test(nome)
+    ) {
+      return CATEGORIE_CONFIG.ALTRO;
+    }
     if (
       /\bFIAL[AE]\b|\bFL\b/.test(nome) || unita === 'fiale' || unita === 'penne' || unita === 'fl' ||
       /INSULINA|CLEXANE|ENOXAPARINA|SOLOSTAR|TRESIBA|LANTUS|HUMALOG|NOVORAPID/i.test(nome)
