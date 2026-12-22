@@ -456,23 +456,10 @@ const getItemsToMark = (kind: 'acc' | 'non') =>
     }
   };
 
-  const handleCompilaDaTerapie = async () => {
+const handleCompilaDaTerapie = async () => {
     setCompilingFromTerapie(true);
     setSaveError(null);
     setTerapieBanner(null);
-
-    const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const getPackSizePerOrdine = (med: Medication, currPackSize: number | undefined, unita: string) => {
-      const dbPack = Number(currPackSize ?? med.pack_size ?? (med as any).pezzi_confezione ?? 0);
-      if (dbPack > 1) return dbPack;
-      const info = `${med.active_ingredient || ''} ${med.commercial_name || ''} ${med.item_type || ''}`.toLowerCase();
-      if (unita === 'fl' || unita === 'confez' || /gocce|gtt|sciropp|collir|crema|pomata|spray|inalat|puff/i.test(info)) return 1;
-      if (unita === 'penne' || /insulina|lantus|humalog|novorapid|tresiba|toujeo/i.test(info)) return 5;
-      if (/clexane|enoxaparina/i.test(info)) return 6;
-      if (/dobetin|cianocobalamina/i.test(info) || unita === 'fiale' || /fial/i.test(info)) return 5;
-      if (/fentanil|buprenorfina|transtec|matrifen|cerott/i.test(info) || unita === 'cer') return 5;
-      return dbPack === 1 && /bust|sachet|polv/i.test(info) ? 1 : 30;
-    };
 
     try {
       const res = await caricaStatoTerapie();
@@ -481,96 +468,56 @@ const getItemsToMark = (kind: 'acc' | 'non') =>
         return;
       }
 
-      const terapieEstratte = estraiTerapieDaAppwrite(res.data);
-      const fabbisogno = calcolaFabbisognoDaTerapie(terapieEstratte);
-      const vociFabbisogno = Object.entries(fabbisogno) as [string, any][];
+      const resOrdini = calcolaOrdiniDaGiacenza(medications, res.data);
+      const entries = Object.values(resOrdini.byId) as any[];
 
-      const calcolati: Record<string, { orderAcc: number; orderNonAcc: number; selectedAcc: boolean; selectedNonAcc: boolean }> = {};
-      let compilatiCount = 0;
+      let aggiornatiDb = 0;
       let totScatoleAcc = 0;
       let totScatoleNonAcc = 0;
 
-      for (const med of medications) {
-        if (med.hidden || med.category !== 'farmaco') continue;
+      for (const entry of entries) {
+        totScatoleAcc += entry.orderAcc || 0;
+        totScatoleNonAcc += entry.orderNonAcc || 0;
 
-        const pa = formattaNomeStandard(med.active_ingredient || '');
-        const ncRaw = med.commercial_name && med.commercial_name !== '—' ? med.commercial_name : '';
-        const nc = formattaNomeStandard(ncRaw);
-        const dosRaw = med.dosage && med.dosage !== '—' ? med.dosage : '';
-        const dos = formattaNomeStandard(dosRaw);
-
-        if (!pa && !nc) continue;
-
-        const dosLower = dos.toLowerCase();
-        const dosRegex = dosLower
-          ? new RegExp(`(^|[^0-9.,])${escapeRegExp(dosLower)}(?!\\/)`, 'i')
-          : null;
-
-        const corrispondenze = vociFabbisogno.filter(([chiave]) => {
-          const ch = chiave.toUpperCase();
-          const matchNome =
-            (nc && nc.length > 2 && ch.includes(nc)) ||
-            (pa && pa.length > 2 && ch.includes(pa));
-          if (!matchNome) return false;
-          if (dosRegex) return dosRegex.test(chiave);
-          return true;
-        });
-
-        if (corrispondenze.length === 0) continue;
-
-        let pezziAcc = 0;
-        let pezziNonAcc = 0;
-        let unitaRilevata = 'cp';
-
-        corrispondenze.forEach(([, val]) => {
-          pezziAcc += Number(val.fabbisognoACC || 0);
-          pezziNonAcc += Number(val.fabbisognoNonACC || 0);
-          if (val.unita) unitaRilevata = val.unita;
-        });
-
-        const packSize = getPackSizePerOrdine(med, orderState[med.id]?.packSize, unitaRilevata);
-        const isSpecial = categoriaSpeciale(med) !== null;
-
-        const fabbScatoleAcc = pezziAcc > 0 ? Math.ceil(pezziAcc / packSize) : 0;
-        const fabbScatoleNonAcc = !isSpecial && pezziNonAcc > 0 ? Math.ceil(pezziNonAcc / packSize) : 0;
-
-        const g = totalQty(med);
-        const raw = med as any;
-        const isOrdered = Boolean(raw.is_ordered);
-        const inOrderAcc = isOrdered ? (Number(raw.ordered_acc) || 0) : 0;
-        const inOrderNonAcc = isOrdered ? (Number(raw.ordered_non_acc) || 0) : 0;
-
-        const orderAcc = Math.max(0, Math.max(0, fabbScatoleAcc - g) - inOrderAcc);
-        const giacenzaResidua = Math.max(0, g - fabbScatoleAcc);
-        const orderNonAcc = isSpecial
-          ? 0
-          : Math.max(0, Math.max(0, fabbScatoleNonAcc - giacenzaResidua) - inOrderNonAcc);
-
-        calcolati[med.id] = {
-          orderAcc,
-          orderNonAcc,
-          selectedAcc: orderAcc > 0,
-          selectedNonAcc: orderNonAcc > 0,
-        };
-
-        compilatiCount += 1;
-        totScatoleAcc += orderAcc;
-        totScatoleNonAcc += orderNonAcc;
+        const curAcc = Number(entry.med?.targ_acc) || 0;
+        const curNon = Number(entry.med?.targ_non_acc) || 0;
+        if (entry.targAcc !== curAcc || entry.targNonAcc !== curNon) {
+          const { error } = await supabase
+            .from('medications')
+            .update({
+              targ_acc: entry.targAcc,
+              targ_non_acc: entry.targNonAcc,
+            })
+            .eq('id', String(entry.id));
+          if (error) throw error;
+          aggiornatiDb += 1;
+        }
       }
 
       setOrderState((prev) => {
         const next = { ...prev };
-        for (const [id, vals] of Object.entries(calcolati)) {
-          next[id] = {
-            ...(next[id] || {}),
-            ...vals,
-          };
+        for (const entry of entries) {
+          if (next[entry.id]) {
+            const curr = { ...next[entry.id] };
+            delete curr.targAcc;
+            delete curr.targNonAcc;
+            delete curr.orderAcc;
+            delete curr.orderNonAcc;
+            delete curr.selectedAcc;
+            delete curr.selectedNonAcc;
+            delete curr.manualOrder;
+            next[entry.id] = curr;
+          }
         }
         return next;
       });
 
+      if (onMedicationUpdated) {
+        await Promise.resolve(onMedicationUpdated());
+      }
+
       setTerapieBanner(
-        `Terapie 31gg applicate su ${compilatiCount} farmaci (al netto di G e in arrivo): ${totScatoleAcc} scatole ACC, ${totScatoleNonAcc} scatole NON ACC.`
+        `Terapie 31gg sincronizzate su ${resOrdini.matchedCount} farmaci (${aggiornatiDb} target aggiornati su armadio): ${totScatoleAcc} scatole ACC, ${totScatoleNonAcc} scatole NON ACC da ordinare su ${resOrdini.totalToOrder} voci.`
       );
     } catch (err: any) {
       console.error('Errore calcolo ordini da terapie:', err);
