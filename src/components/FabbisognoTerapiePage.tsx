@@ -381,7 +381,10 @@ if (/clexane|enoxaparina|seledie|fraxiparina|innohep/i.test(nome)) {
     if (nome.includes('BUST') || nome.includes('SACHET') || nome.includes('POLV')) {
       return { id: 'BUSTINE', label: 'Bustine & Polveri', icon: '📦', ordine: 3 };
     }
-    if (nome.includes('GTT') || nome.includes('GOCCE') || nome.includes('SCIR') || nome.includes('SOLUZIONE')) {
+    if (
+      nome.includes('GTT') || nome.includes('GOCCE') || nome.includes('SCIR') || nome.includes('SOLUZIONE') ||
+      /\bSCI\.?(?:\s|$)|\bSOL\.(?:\s|$)|\bSOSP|LATTULOSIO|LATTULAC|PORTOLAC|DUPHALAC|LAEVOLAC/i.test(nome)
+    ) {
       return { id: 'GOCCE', label: 'Gocce & Sciroppi', icon: '💧', ordine: 2 };
     }
     if (
