@@ -638,13 +638,37 @@ const estraiNomeOspiteDaChiave = (chiave) => {
   return normNomeOspiteKey(s);
 };
 
+const RX_COMUNALI_TOPICI =
+  /\b(crema|pomata|unguento|gel|pasta\s+all['\s]?acqua|ossido\s+di\s+zinco|vaselina|lozione|emulsione|schiuma\s+cutanea|spray\s+cutane[oa]|soluz(?:ione)?|fisiologica|sodio\s+cloruro|clorexidina|iodiopovidone|betadine|amuchina|prontosan|acqua\s+ossigenata|acqua\s+sterile|acqua\s+distillata|glucosata|ringer|mannitolo|collutorio|garze?|bende?|clisma|microclism|peretta)\b/i;
+
+function isMedicinaComunale(med) {
+  if (!med) return false;
+  if (isTopico(med) || categoriaSpeciale(med) !== null) return true;
+  const testo = `${med.active_ingredient || ''} ${med.commercial_name || ''} ${med.item_type || ''}`;
+  return RX_COMUNALI_TOPICI.test(testo);
+}
+
 function raccogliFarmaciAttiviTutti(resData) {
   const righe = Array.isArray(resData)
     ? resData
     : (resData?.documents || (resData ? [resData] : []));
 
   const nomiFarmaciAttivi = [];
+  const nomiFarmaciSospesi = [];
   let ospitiAttiviLetti = 0;
+
+  const registraIn = (lista, nRaw, dRaw) => {
+    const testo = `${String(nRaw || '').trim()} ${String(dRaw || '').trim()}`.trim();
+    if (!testo) return;
+    const rawLow = testo.toLowerCase();
+    const stdLow = String(formattaNomeStandard(testo) || '').toLowerCase();
+    lista.push({
+      raw: rawLow,
+      std: stdLow,
+      dosRaw: normDosaggioConfronto(rawLow),
+      dosStd: normDosaggioConfronto(stdLow)
+    });
+  };
 
   righe.forEach((row) => {
     let rawData = row?.dati !== undefined ? row.dati : row;
@@ -668,9 +692,16 @@ function raccogliFarmaciAttiviTutti(resData) {
       });
     }
     if (Array.isArray(rawData?.liste?.listaospiti)) {
-      rawData.liste.listaospiti.forEach((o) => {
-        const on = normNomeOspiteKey(o?.nome || '');
-        if (on) attiviSet.add(on);
+      rawData.liste.listaospiti.forEach((el) => {
+        if (Array.isArray(el)) {
+          el.forEach((o) => {
+            const on = normNomeOspiteKey(o?.nome || '');
+            if (on) attiviSet.add(on);
+          });
+        } else {
+          const on = normNomeOspiteKey(el?.nome || '');
+          if (on) attiviSet.add(on);
+        }
       });
     }
 
@@ -684,6 +715,34 @@ function raccogliFarmaciAttiviTutti(resData) {
       });
     }
 
+    const estraiDaScheda = (val, soloSospesi = false) => {
+      if (!val || typeof val !== 'object') return;
+      const hasGrid = val.grid && (Array.isArray(val.grid.f) || Array.isArray(val.grid.r));
+      if (hasGrid) {
+        const tutteRighe = [...(val.grid.f || []), ...(val.grid.r || [])];
+        tutteRighe.forEach((item) => {
+          if (!item || item.k !== 'd' || !item.n || !String(item.n).trim()) return;
+          if (soloSospesi || isTerapiaScaduta(item.f)) {
+            registraIn(nomiFarmaciSospesi, item.n, item.d);
+          } else {
+            registraIn(nomiFarmaciAttivi, item.n, item.d);
+          }
+        });
+      } else if (val.s && typeof val.s === 'object') {
+        Object.values(val.s).forEach((arr) => {
+          if (!Array.isArray(arr)) return;
+          arr.forEach((item) => {
+            if (!item || item.b === 1 || !item.n || !String(item.n).trim()) return;
+            if (soloSospesi || isTerapiaScaduta(item.f)) {
+              registraIn(nomiFarmaciSospesi, item.n, item.d);
+            } else {
+              registraIn(nomiFarmaciAttivi, item.n, item.d);
+            }
+          });
+        });
+      }
+    };
+
     const ospitiTrovati = [];
     const cercaProfondo = (obj, path = '') => {
       if (!obj || typeof obj !== 'object') return;
@@ -695,7 +754,17 @@ function raccogliFarmaciAttiviTutti(resData) {
         return;
       }
       Object.entries(obj).forEach(([k, v]) => {
-        if (k === 'grid' || k === 'archivioDati' || k === 'archivio' || k === 'storico') return;
+        if (
+          k === 'grid' ||
+          k === 'archivioDati' ||
+          k === 'archivio' ||
+          k === 'storico' ||
+          k === 'archivioTer' ||
+          k === 'terapieArchivio' ||
+          k === 'listaBase'
+        ) {
+          return;
+        }
         if (v && typeof v === 'object' && !Array.isArray(v)) {
           cercaProfondo(v, k);
         }
@@ -706,45 +775,38 @@ function raccogliFarmaciAttiviTutti(resData) {
 
     ospitiTrovati.forEach(({ key, data: val }) => {
       const nomeOsp = estraiNomeOspiteDaChiave(key);
-      if (nomeOsp && archiviatiSet.has(nomeOsp)) return;
-
-      ospitiAttiviLetti++;
-
-      const registraNome = (nRaw, dRaw) => {
-        const testo = `${String(nRaw || '').trim()} ${String(dRaw || '').trim()}`.trim();
-        if (!testo) return;
-        const rawLow = testo.toLowerCase();
-        const stdLow = String(formattaNomeStandard(testo) || '').toLowerCase();
-        nomiFarmaciAttivi.push({
-          raw: rawLow,
-          std: stdLow,
-          dosRaw: normDosaggioConfronto(rawLow),
-          dosStd: normDosaggioConfronto(stdLow)
-        });
-      };
-
-      const hasGrid = val.grid && (Array.isArray(val.grid.f) || Array.isArray(val.grid.r));
-      if (hasGrid) {
-        const tutteRighe = [...(val.grid.f || []), ...(val.grid.r || [])];
-        tutteRighe.forEach((item) => {
-          if (!item || item.k !== 'd' || !item.n || !String(item.n).trim()) return;
-          if (isTerapiaScaduta(item.f)) return;
-          registraNome(item.n, item.d);
-        });
-      } else if (val.s && typeof val.s === 'object') {
-        Object.values(val.s).forEach((arr) => {
-          if (!Array.isArray(arr)) return;
-          arr.forEach((item) => {
-            if (!item || item.b === 1 || !item.n || !String(item.n).trim()) return;
-            if (isTerapiaScaduta(item.f)) return;
-            registraNome(item.n, item.d);
-          });
-        });
+      if (nomeOsp && archiviatiSet.has(nomeOsp)) {
+        estraiDaScheda(val, true);
+        return;
       }
+      ospitiAttiviLetti++;
+      estraiDaScheda(val, false);
     });
+
+    // Raccoglie i farmaci archiviati/tolti dai fogli terapia (terapieArchivio)
+    const terArch = rawData?.manuali?.terapieArchivio;
+    if (terArch && typeof terArch === 'object') {
+      Object.values(terArch).forEach((arr) => {
+        if (!Array.isArray(arr)) return;
+        arr.forEach((entry) => {
+          const riga = entry?.riga;
+          if (riga && riga.b !== 1 && riga.n && String(riga.n).trim()) {
+            registraIn(nomiFarmaciSospesi, riga.n, riga.d);
+          }
+        });
+      });
+    }
+
+    // Raccoglie i farmaci dalle terapie degli ospiti archiviati per dimissione/decesso (archivioTer)
+    const arcTer = rawData?.manuali?.archivioTer;
+    if (arcTer && typeof arcTer === 'object') {
+      Object.values(arcTer).forEach((rec) => {
+        if (rec?.ter) estraiDaScheda(rec.ter, true);
+      });
+    }
   });
 
-  return { nomiFarmaciAttivi, ospitiAttiviLetti };
+  return { nomiFarmaciAttivi, nomiFarmaciSospesi, ospitiAttiviLetti };
 }
 
 function medUsatoDaAlmenoUnOspite(med, nomiFarmaciAttivi) {
@@ -770,20 +832,22 @@ function medUsatoDaAlmenoUnOspite(med, nomiFarmaciAttivi) {
 }
 
 /**
- * Rileva i farmaci presenti in Armadio (category === 'farmaco', non nascosti, tot scatole > 0)
- * che NON sono più prescritti a nessun ospite attivo (incluse righe S.O., escluse righe f < oggi
- * ed esclusi ospiti in manuali.archivioDati non più presenti in listaDati/listaospiti).
+ * Rileva SOLO i farmaci (escluse creme, soluzioni, topici, antibiotici e scorte comunali)
+ * che risultano effettivamente sospesi/scaduti/archiviati/dimessi da un foglio terapia
+ * e non sono più prescritti a nessun ospite attivo.
  */
 export function calcolaFarmaciNonInUso(medications = [], resData = null) {
   if (!resData || !Array.isArray(medications) || medications.length === 0) return [];
 
-  const { nomiFarmaciAttivi, ospitiAttiviLetti } = raccogliFarmaciAttiviTutti(resData);
-  if (ospitiAttiviLetti === 0) return [];
+  const { nomiFarmaciAttivi, nomiFarmaciSospesi, ospitiAttiviLetti } =
+    raccogliFarmaciAttiviTutti(resData);
+  if (ospitiAttiviLetti === 0 || nomiFarmaciSospesi.length === 0) return [];
 
   const nonInUso = [];
 
   medications.forEach((med) => {
     if (!med || med.category !== 'farmaco' || med.hidden) return;
+    if (isMedicinaComunale(med)) return;
 
     const qPT = Number(med.qty_pt) || 0;
     const q1 = Number(med.qty_1) || 0;
@@ -794,7 +858,10 @@ export function calcolaFarmaciNonInUso(medications = [], resData = null) {
     if (totScatole <= 0) return;
 
     const dosRaw = String(med.dosage || '').trim();
-    if (!medUsatoDaAlmenoUnOspite(med, nomiFarmaciAttivi)) {
+    if (
+      !medUsatoDaAlmenoUnOspite(med, nomiFarmaciAttivi) &&
+      medUsatoDaAlmenoUnOspite(med, nomiFarmaciSospesi)
+    ) {
       const pianiConScorte = [];
       if (qPT > 0) pianiConScorte.push(`PT: ${qPT}`);
       if (q1 > 0) pianiConScorte.push(`P1: ${q1}`);
