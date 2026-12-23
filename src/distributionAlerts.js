@@ -7,7 +7,7 @@
 
 import { calcolaFabbisognoDaTerapie } from './calcScorte';
 import { formattaNomeStandard } from './medicationMapping';
-import { categoriaSpeciale } from './lib/topici';
+import { categoriaSpeciale, isTopico } from './lib/topici';
 
 const STORAGE_KEY_OVERRIDES = 'fabbisogno_manual_overrides_v1';
 
