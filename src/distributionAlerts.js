@@ -953,12 +953,13 @@ export function calcolaOrdiniDaGiacenza(medications = [], resData = null) {
     });
 
     const isSpecial = categoriaSpeciale(med) !== null;
+    const isComunale = isMedicinaComunale(med);
     const packSize = getPackSizePerArmadio(med, unitaRilevata, manualOverrides);
     const hasTerapiaFissa = corrispondenze.length > 0 && (pezziAcc > 0 || pezziNonAcc > 0);
     const hasAnyActive =
       ospitiAttiviLetti > 0 ? (hasTerapiaFissa || medUsatoDaAlmenoUnOspite(med, nomiFarmaciAttivi)) : true;
 
-    const isNonInUso = ospitiAttiviLetti > 0 && !hasAnyActive;
+    const isNonInUso = !isComunale && ospitiAttiviLetti > 0 && !hasAnyActive;
     const isSOOnly = ospitiAttiviLetti > 0 && !hasTerapiaFissa && hasAnyActive;
 
     let targAcc = Number(med.targ_acc) || 0;
