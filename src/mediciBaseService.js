@@ -49,6 +49,36 @@ function parseQuantitaDoseLocale(raw) {
   return 1;
 }
 
+function normalizzaChiaveFarmaco(nome) {
+  if (!nome) return '';
+  let s = String(nome).trim().toUpperCase().replace(/\s+/g, ' ');
+  s = s.replace(/\bCOMPRESSE\b|\bCOMPRESSA\b/g, 'CP');
+  s = s.replace(/\bGOCCE\b/g, 'GTT');
+  s = s.replace(/\bFLACONI\b|\bFLACONE\b/g, 'FL');
+  s = s.replace(/\bFIALE\b|\bFIALA\b/g, 'F');
+  s = s.replace(
+    /(^|[^\d.,/\-])(?:\d+\s*\/\s*\d+|\d+(?:[.,]\d+)?)\s*(PUFF|SPRAY|CP|CPR|CPS|CER|CEROTT[IO]?|FL|FIAL[AE]?|BUST|GTT|SIR|F)(?:\.(?=\s|$)|\b)/gi,
+    '$1$2'
+  );
+  s = s.replace(/(\d+)\s*,\s*(\d+)/g, '$1.$2');
+  s = s.replace(/(\d+(?:\.\d+)?)\s*(MG\/ML|MCG\/ML|UI\/ML|U\.I\.\/ML|MG|ML|MCG|G)\b/g, (_, n, u) => `${n}${u.replace(/U\.?I\.?/g, 'UI')}`);
+  s = s.replace(/(\d+(?:\.\d+)?)\s*(?:U\.?I\.?|UI)\b/g, '$1UI');
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+function trovaOverridePack(overrides, nomeCompletoFarmaco, chiaveNorm) {
+  if (!overrides || typeof overrides !== 'object') return undefined;
+  const diretto = overrides[nomeCompletoFarmaco]?.packSize;
+  if (typeof diretto === 'number' && diretto > 0) return diretto;
+  for (const [k, ov] of Object.entries(overrides)) {
+    const pk = ov?.packSize;
+    if (typeof pk === 'number' && pk > 0 && normalizzaChiaveFarmaco(k) === chiaveNorm) {
+      return pk;
+    }
+  }
+  return undefined;
+}
+
 /**
  * Estrae i pazienti Non Acc raggruppati per Medico di Base leggendo in modo compatibile da Schede RSA.
  */
