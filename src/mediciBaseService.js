@@ -340,6 +340,7 @@ const farmaciOspite = [];
       if (!existing) {
         farmaciMap.set(chiave, {
           farmaco: nomeCompletoFarmaco.replace(/\s+/g, ' ').trim(),
+          count: 1,
           modo: resFabb.modo,
           packSize: resFabb.packSize,
           totFabbisogno: resFabb.fabbisogno || 0,
@@ -348,6 +349,9 @@ const farmaciOspite = [];
         });
         return;
       }
+
+      existing.count += 1;
+      existing.farmaco = pulisciNomeDisplayAggregato(existing.farmaco) || existing.farmaco;
 
       if (resFabb.modo === 'unita' || resFabb.modo === 'insulina') {
         existing.totFabbisogno = Math.round((existing.totFabbisogno + (resFabb.fabbisogno || 0)) * 100) / 100;
