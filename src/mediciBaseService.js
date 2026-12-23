@@ -49,21 +49,88 @@ function parseQuantitaDoseLocale(raw) {
   return 1;
 }
 
+const RX_INSULINA = /insulina|lantus|novorapid|humalog|toujeo|tresiba|abasaglar|fiasp|apidra|levemir|solostar|flexpen|kwikpen/i;
+
 function normalizzaChiaveFarmaco(nome) {
   if (!nome) return '';
   let s = String(nome).trim().toUpperCase().replace(/\s+/g, ' ');
-  s = s.replace(/\bCOMPRESSE\b|\bCOMPRESSA\b/g, 'CP');
+  s = s.replace(/\(\s*\d{1,2}:\d{2}\s*\)/g, ' ').replace(/\b\d{1,2}:\d{2}\b/g, ' ');
+  s = s.replace(/(\d+)\s*,\s*(\d+)/g, '$1.$2');
+  s = s.replace(/\bCOMPRESSE?\b|\bCOMPR\b\.?/g, 'CP');
+  s = s.replace(/\bCAPSULE?\b|\bCAPS\b\.?/g, 'CPS');
+  s = s.replace(/\bBUSTINE?\b/g, 'BUST');
+  s = s.replace(/\bCEROTTI?\b|\bCEROTTO\b/g, 'CER');
+  s = s.replace(/\bSIRINGHE?\b|\bSIRINGA\b/g, 'SIR');
   s = s.replace(/\bGOCCE\b/g, 'GTT');
-  s = s.replace(/\bFLACONI\b|\bFLACONE\b/g, 'FL');
-  s = s.replace(/\bFIALE\b|\bFIALA\b/g, 'F');
+  s = s.replace(/\bFLACONI?\b|\bFLACONE\b/g, 'FL');
+  s = s.replace(/\bFIALE?\b|\bFIALA\b/g, 'F');
+  if (RX_INSULINA.test(s)) {
+    s = s.replace(/\(\s*\d+(?:\.\d+)?\s*(?:U\.?I\.?|UI)\s*\)/gi, ' ');
+    s = s.replace(/(^|[\s,(])\d+(?:\.\d+)?\s*(?:U\.?I\.?|UI)(?!\s*\/)(?=\s|$|[.,;)])/gi, '$1');
+  }
+  s = s.replace(
+    /(^|[^\d.,/\-])(?:\d+\s*\/\s*\d+|\d+(?:\.\d+)?)\s*(PUFF|SPRAY|CP|CPR|CPS|CER|FL|BUST|GTT|SIR|F)(?:\.(?=\s|$)|\b)/gi,
+    '$1$2'
+  );
+  s = s.replace(
+    /\b(PUFF|SPRAY|CP|CPR|CPS|CER|FL|BUST|GTT|SIR|F)\s+(?:\d+\s*\/\s*\d+|0\.\d+|[1-9]\d?)\b(?![\s]*(?:MG|MCG|G|ML|UI|U\.I\.|[+/]\d))/gi,
+    '$1'
+  );
+  s = s.replace(/(\d+(?:\.\d+)?)\s*(MG\/ML|MCG\/ML|UI\/ML|U\.I\.\/ML|MG|ML|MCG|G)\b/g, (_, n, u) => `${n}${u.replace(/U\.?I\.?/g, 'UI')}`);
+  s = s.replace(/(\d+(?:\.\d+)?)\s*(?:U\.?I\.?|UI)\b/g, '$1UI');
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+function pulisciNomeDisplayAggregato(nome) {
+  if (!nome) return '';
+  let s = String(nome).replace(/\s+/g, ' ').trim();
+  s = s.replace(/\(\s*\d{1,2}:\d{2}\s*\)/g, ' ').replace(/\b\d{1,2}:\d{2}\b/g, ' ');
+  if (RX_INSULINA.test(s)) {
+    s = s.replace(/\(\s*\d+(?:[.,]\d+)?\s*(?:U\.?I\.?|UI)\s*\)/gi, ' ');
+    s = s.replace(/(^|[\s,(])\d+(?:[.,]\d+)?\s*(?:U\.?I\.?|UI)(?!\s*\/)(?=\s|$|[.,;)])/gi, '$1');
+  }
   s = s.replace(
     /(^|[^\d.,/\-])(?:\d+\s*\/\s*\d+|\d+(?:[.,]\d+)?)\s*(PUFF|SPRAY|CP|CPR|CPS|CER|CEROTT[IO]?|FL|FIAL[AE]?|BUST|GTT|SIR|F)(?:\.(?=\s|$)|\b)/gi,
     '$1$2'
   );
-  s = s.replace(/(\d+)\s*,\s*(\d+)/g, '$1.$2');
-  s = s.replace(/(\d+(?:\.\d+)?)\s*(MG\/ML|MCG\/ML|UI\/ML|U\.I\.\/ML|MG|ML|MCG|G)\b/g, (_, n, u) => `${n}${u.replace(/U\.?I\.?/g, 'UI')}`);
-  s = s.replace(/(\d+(?:\.\d+)?)\s*(?:U\.?I\.?|UI)\b/g, '$1UI');
+  s = s.replace(
+    /\b(PUFF|SPRAY|CP|CPR|CPS|CER|FL|BUST|GTT|SIR|F)\s+(?:\d+\s*\/\s*\d+|0[.,]\d+|[1-9]\d?)\b(?![\s]*(?:MG|MCG|G|ML|UI|U\.I\.|[+/]\d))/gi,
+    '$1'
+  );
   return s.replace(/\s+/g, ' ').trim();
+}
+
+function estraiUiInsulina(riga, nomeCompletoFarmaco, qBase) {
+  const qRaw = String(riga.q || riga.quantita || '').trim();
+  const isOrarioQ = /^\d{1,2}:\d{2}$/.test(qRaw);
+  if (qRaw && !isOrarioQ && qBase > 1) {
+    return qBase;
+  }
+  const mUi = /(?:^|[\s(])(\d+(?:[.,]\d+)?)\s*(?:U\.?I\.?|UI)(?!\s*\/)/i.exec(nomeCompletoFarmaco);
+  if (mUi) {
+    const val = parseFloat(mUi[1].replace(',', '.'));
+    if (isFinite(val) && val > 0) return val;
+  }
+  return qBase > 0 ? qBase : 10;
+}
+
+function estraiQuantitaReale(riga, nomeCompletoFarmaco, qBase) {
+  const qRaw = String(riga.q || riga.quantita || '').trim();
+  const isOrarioQ = /^\d{1,2}:\d{2}$/.test(qRaw);
+  if (qRaw && !isOrarioQ && qBase !== 1) {
+    return qBase;
+  }
+  const mPre = /(?:^|[^\d.,/\-])(\d+\s*\/\s*\d+|\d+(?:[.,]\d+)?)\s*(?:CP|CPR|CPS|CAPS|CAPSUL[AE]|COMPRESSE?|BUST|BUSTIN[AE]|F|FIAL[AE]|FL|CER|CEROTT[IO]?)(?:\.(?=\s|$)|\b)/i.exec(nomeCompletoFarmaco);
+  if (mPre) {
+    const parsed = parseQuantitaDoseLocale(mPre[1]);
+    if (parsed > 0 && parsed !== 1) return parsed;
+  }
+  const mPost = /\b(?:CP|CPR|CPS|CAPS|BUST|F|FL|CER)\s+(\d+\s*\/\s*\d+|0[.,]\d+|[1-9])\b(?![\s]*(?:MG|MCG|G|ML|UI|U\.I\.|[+/]\d))/i.exec(nomeCompletoFarmaco);
+  if (mPost) {
+    const parsed = parseQuantitaDoseLocale(mPost[1]);
+    if (parsed > 0 && parsed !== 1) return parsed;
+  }
+  return qBase;
 }
 
 function trovaOverridePack(overrides, nomeCompletoFarmaco, chiaveNorm) {
