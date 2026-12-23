@@ -210,15 +210,16 @@ const farmaciOspite = [];
     // Motore clinico centralizzato: calcola il fabbisogno grezzo per singola riga di somministrazione
     const calcolaFabbisognoRiga = (riga, nomeCompletoFarmaco, chiaveNorm) => {
       const lower = nomeCompletoFarmaco.toLowerCase();
-      const qNum = parseQuantitaDoseLocale(riga.q || riga.quantita);
+      const qBase = parseQuantitaDoseLocale(riga.q || riga.quantita);
+      const qNum = estraiQuantitaReale(riga, nomeCompletoFarmaco, qBase);
       const fr = String(riga.fr || '').toLowerCase();
 
       // Controllo se l'operatore ha impostato un override per questo farmaco
       const overridePack = trovaOverridePack(overrides, nomeCompletoFarmaco, chiaveNorm);
 
       // 1. Insuline e penne (accumula UI totali del periodo prima di convertire in penne/scatole)
-      if (/insulina|lantus|novorapid|humalog|toujeo|tresiba|abasaglar|fiasp|apidra|levemir|solostar|flexpen|kwikpen/i.test(lower)) {
-        const uiGiorno = qNum > 0 ? qNum : 10;
+      if (RX_INSULINA.test(lower)) {
+        const uiGiorno = estraiUiInsulina(riga, nomeCompletoFarmaco, qBase);
         const pack = overridePack || 5;
         return { modo: 'insulina', fabbisogno: uiGiorno * giorniPeriodo, packSize: pack };
       }
