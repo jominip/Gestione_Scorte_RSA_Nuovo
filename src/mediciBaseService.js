@@ -135,26 +135,25 @@ export function estraiPazientiNonAccPerMedici(statoJson, giorniPeriodo = 31) {
       || terapieData[`${pi}|${nomeOspite}`]
       || terapieData[nomeOspite];
 
-    const farmaciOspite = [];
+const farmaciOspite = [];
+    const farmaciMap = new Map();
+    const overrides = getStoredOverrides();
+    const nMesi = Math.max(1, Math.round(giorniPeriodo / 31));
 
-const overrides = getStoredOverrides();
-
-    // Motore clinico centralizzato per il calcolo delle scatole per le ricette del Medico di Base
-    const calcolaFabbisognoEScatole = (riga, nomeCompletoFarmaco) => {
+    // Motore clinico centralizzato: calcola il fabbisogno grezzo per singola riga di somministrazione
+    const calcolaFabbisognoRiga = (riga, nomeCompletoFarmaco, chiaveNorm) => {
       const lower = nomeCompletoFarmaco.toLowerCase();
       const qNum = parseQuantitaDoseLocale(riga.q || riga.quantita);
       const fr = String(riga.fr || '').toLowerCase();
-      const nMesi = Math.max(1, Math.round(giorniPeriodo / 31));
 
       // Controllo se l'operatore ha impostato un override per questo farmaco
-      const overridePack = overrides[nomeCompletoFarmaco]?.packSize;
+      const overridePack = trovaOverridePack(overrides, nomeCompletoFarmaco, chiaveNorm);
 
-      // 1. Insuline e penne
+      // 1. Insuline e penne (accumula UI totali del periodo prima di convertire in penne/scatole)
       if (/insulina|lantus|novorapid|humalog|toujeo|tresiba|abasaglar|fiasp|apidra|levemir|solostar|flexpen|kwikpen/i.test(lower)) {
         const uiGiorno = qNum > 0 ? qNum : 10;
-        const penne = Math.max(1, Math.ceil((uiGiorno * giorniPeriodo) / 300));
         const pack = overridePack || 5;
-        return { scatole: Math.ceil(penne / pack), packSize: pack, fabbisogno: penne };
+        return { modo: 'insulina', fabbisogno: uiGiorno * giorniPeriodo, packSize: pack };
       }
 
       // 1b. Terapie plurimensili / annuali (es. ENANTONE 1FL OGNI 3 MESI, ogni 4/6 mesi, trimestrale, ev >= 60)
@@ -164,27 +163,23 @@ const overrides = getStoredOverrides();
       if (isPluriMensile) {
         const isFialaOFlacone = /\d*\s*(?:fl|flac|fial|sir|siring)\b|fiale?|flacone?/i.test(lower);
         const pack = isFialaOFlacone ? (overridePack || 1) : (overridePack || getPackSizeLocale(nomeCompletoFarmaco));
-        return { scatole: 1, packSize: pack, fabbisogno: 1 };
+        return { modo: 'fisso', scatoleFisse: 1, fabbisogno: 1, packSize: pack };
       }
 
       // 2. Dibase / Vitamina D
       if (/dibase|colecalciferolo|vitamina\s*d/i.test(lower)) {
         if (/gtt|gocce/i.test(lower)) {
-          return { scatole: nMesi, packSize: 1, fabbisogno: nMesi };
+          return { modo: 'multidose', scatoleFisse: nMesi, fabbisogno: nMesi, packSize: 1 };
         }
         const isSett = /settiman|1\s*v.*sett|ogni\s*7|luned|marted|mercoled|gioved|venerd|sabato|domenica/i.test(lower) || fr === 's1';
         if (isSett) {
-          const fl = 4 * nMesi;
-          return { scatole: fl, packSize: 1, fabbisogno: fl };
+          return { modo: 'unita', fabbisogno: 4 * nMesi, packSize: 1 };
         }
         const isQuindic = /quindic|2\s*v.*mese|ogni\s*15/i.test(lower) || fr === 'm2';
         if (isQuindic) {
-          const fl = 2 * nMesi;
-          return { scatole: fl, packSize: 1, fabbisogno: fl };
+          return { modo: 'unita', fabbisogno: 2 * nMesi, packSize: 1 };
         }
-        // Mensile standard (50.000 UI, 100.000 UI, m1, o default flacone monodose)
-        const fl = 1 * nMesi;
-        return { scatole: fl, packSize: 1, fabbisogno: fl };
+        return { modo: 'unita', fabbisogno: 1 * nMesi, packSize: 1 };
       }
 
       // 3. Dobetin / B12
@@ -193,7 +188,7 @@ const overrides = getStoredOverrides();
           : (/quindic|2\s*v.*mese/i.test(lower) || fr === 'm2') ? (2 * nMesi)
           : (4 * nMesi);
         const pack = overridePack || 5;
-        return { scatole: Math.ceil(fiale / pack), packSize: pack, fabbisogno: fiale };
+        return { modo: 'unita', fabbisogno: fiale, packSize: pack };
       }
 
       // 4. Clexane ed Eparine
@@ -201,36 +196,30 @@ const overrides = getStoredOverrides();
         const fialeGiorno = qNum > 2 ? 1 : (qNum || 1);
         const fialeTotali = fialeGiorno * giorniPeriodo;
         const pack = overridePack || (/6000|8000|10000/.test(lower) ? 10 : 6);
-        return { scatole: Math.ceil(fialeTotali / pack), packSize: pack, fabbisogno: fialeTotali };
+        return { modo: 'unita', fabbisogno: fialeTotali, packSize: pack };
       }
 
       // 5. Cerotti transdermici
       if (/cerott|cer\b|transderm|fentanil|buprenorfina|transtec|matrifen/i.test(lower)) {
         const pack = overridePack || 5;
         if (/settiman|ogni\s*7/i.test(lower) || fr === 's1') {
-          const cTot = 4 * nMesi;
-          return { scatole: Math.ceil(cTot / pack), packSize: pack, fabbisogno: cTot };
+          return { modo: 'unita', fabbisogno: 4 * nMesi, packSize: pack };
         }
         if (/72\s*h|3\s*giorn|ogni\s*3/i.test(lower) || fr === 'm10' || fr === 't3' || /transtec|durogesic|matrifen|fentanil/i.test(lower)) {
-          const cTot = 10 * nMesi;
-          return { scatole: Math.ceil(cTot / pack), packSize: pack, fabbisogno: cTot };
+          return { modo: 'unita', fabbisogno: 10 * nMesi, packSize: pack };
         }
-        // In RSA un cerotto giornaliero è 1/die (max 2). Se qNum > 2 è un refuso/orario in q
         const cerGiorno = qNum > 2 ? 1 : (qNum || 1);
-        const cTot = cerGiorno * giorniPeriodo;
-        return { scatole: Math.ceil(cTot / pack), packSize: pack, fabbisogno: cTot };
+        return { modo: 'unita', fabbisogno: cerGiorno * giorniPeriodo, packSize: pack };
       }
 
       // 6. Lattulosio sciroppo (200 ml)
       if (/lattulosio|lattulac|portolac|duphalac|laevolac/i.test(lower) && !/bust|sachet|polv/i.test(lower)) {
-        const fl = qNum >= 5 ? Math.max(1, Math.ceil((qNum * giorniPeriodo) / 200)) : (1 * nMesi);
-        return { scatole: fl, packSize: 1, fabbisogno: fl };
+        return { modo: 'lattulosio', mlTotali: qNum >= 5 ? (qNum * giorniPeriodo) : 0, packSize: 1 };
       }
 
       // 7. Tutte le forme multidose: gocce, colliri (COLL./COLLIR), spray, inalatori, creme, pomate, sciroppi, clismi
       if (/gtt|gocce|puff|spray|inalat|respimat|aerosol|\bneb\.?(?:\s|$)|\bcoll(?:\.|\b)|collir|oftalm|crema|pomata|\bpom\.?(?:\s|$)|unguento|\bung\.?(?:\s|$)|\bgel\b|clism|microclism|peretta|sciropp|\bsci\.?(?:\s|$)|\bscir\.?(?:\s|$)|\bsoluz|\bsol\.(?:\s|$)|\bsosp/i.test(lower)) {
-        const conf = nMesi;
-        return { scatole: conf, packSize: 1, fabbisogno: conf };
+        return { modo: 'multidose', scatoleFisse: nMesi, fabbisogno: nMesi, packSize: 1 };
       }
 
       // 8. Compresse, capsule e bustine orali con calcolo dei giorni effettivi
@@ -269,8 +258,36 @@ const overrides = getStoredOverrides();
 
       const fabb = Math.round(qNum * ggEff * 100) / 100;
       const pack = overridePack || getPackSizeLocale(nomeCompletoFarmaco);
-      const sc = Math.ceil(fabb / pack);
-      return { scatole: sc, packSize: pack, fabbisogno: fabb };
+      return { modo: 'unita', fabbisogno: fabb, packSize: pack };
+    };
+
+    const aggiungiRigaFarmaco = (riga, nomeCompletoFarmaco) => {
+      const chiave = normalizzaChiaveFarmaco(nomeCompletoFarmaco);
+      if (!chiave) return;
+
+      const resFabb = calcolaFabbisognoRiga(riga, nomeCompletoFarmaco, chiave);
+      if (!resFabb) return;
+
+      const existing = farmaciMap.get(chiave);
+      if (!existing) {
+        farmaciMap.set(chiave, {
+          farmaco: nomeCompletoFarmaco.replace(/\s+/g, ' ').trim(),
+          modo: resFabb.modo,
+          packSize: resFabb.packSize,
+          totFabbisogno: resFabb.fabbisogno || 0,
+          mlTotali: resFabb.mlTotali || 0,
+          scatoleFisse: resFabb.scatoleFisse || 0
+        });
+        return;
+      }
+
+      if (resFabb.modo === 'unita' || resFabb.modo === 'insulina') {
+        existing.totFabbisogno = Math.round((existing.totFabbisogno + (resFabb.fabbisogno || 0)) * 100) / 100;
+      } else if (resFabb.modo === 'lattulosio') {
+        existing.mlTotali = Math.round((existing.mlTotali + (resFabb.mlTotali || 0)) * 100) / 100;
+      } else if (resFabb.modo === 'multidose' || resFabb.modo === 'fisso') {
+        existing.scatoleFisse = Math.max(existing.scatoleFisse, resFabb.scatoleFisse || 0);
+      }
     };
 
     if (tDatiOspite && tDatiOspite.grid) {
@@ -306,15 +323,7 @@ const overrides = getStoredOverrides();
         const dosaggio = (riga.d || riga.dosaggio || '').trim();
         const nomeCompletoFarmaco = `${nomeFarmaco} ${dosaggio}`.trim();
 
-        const resFabb = calcolaFabbisognoEScatole(riga, nomeCompletoFarmaco);
-        if (resFabb && resFabb.scatole > 0) {
-          farmaciOspite.push({
-            farmaco: nomeCompletoFarmaco,
-            scatole: resFabb.scatole,
-            packSize: resFabb.packSize,
-            fabbisognoCp: resFabb.fabbisogno
-          });
-        }
+        aggiungiRigaFarmaco(riga, nomeCompletoFarmaco);
       });
 
       // 2. Terapie Retro (Altre vie - escluso S.O. ed Enterale)
@@ -341,17 +350,38 @@ const overrides = getStoredOverrides();
         const dosaggio = (riga.d || riga.dosaggio || '').trim();
         const nomeCompletoFarmaco = `${nomeFarmaco} ${dosaggio}`.trim();
 
-        const resFabb = calcolaFabbisognoEScatole(riga, nomeCompletoFarmaco);
-        if (resFabb && resFabb.scatole > 0) {
-          farmaciOspite.push({
-            farmaco: nomeCompletoFarmaco,
-            scatole: resFabb.scatole,
-            packSize: resFabb.packSize,
-            fabbisognoCp: resFabb.fabbisogno
-          });
-        }
+        aggiungiRigaFarmaco(riga, nomeCompletoFarmaco);
       });
     }
+
+    farmaciMap.forEach((item) => {
+      let scatole = 0;
+      let fabbisognoCp = item.totFabbisogno;
+
+      if (item.modo === 'insulina') {
+        const penne = Math.max(1, Math.ceil(item.totFabbisogno / 300));
+        scatole = Math.ceil(penne / item.packSize);
+        fabbisognoCp = penne;
+      } else if (item.modo === 'lattulosio') {
+        const fl = item.mlTotali > 0 ? Math.max(1, Math.ceil(item.mlTotali / 200)) : (1 * nMesi);
+        scatole = fl;
+        fabbisognoCp = fl;
+      } else if (item.modo === 'multidose' || item.modo === 'fisso') {
+        scatole = item.scatoleFisse;
+        fabbisognoCp = item.scatoleFisse;
+      } else {
+        scatole = Math.ceil(item.totFabbisogno / item.packSize);
+      }
+
+      if (scatole > 0) {
+        farmaciOspite.push({
+          farmaco: item.farmaco,
+          scatole,
+          packSize: item.packSize,
+          fabbisognoCp
+        });
+      }
+    });
 
     if (!mediciMap[medicoBase]) {
       mediciMap[medicoBase] = {
