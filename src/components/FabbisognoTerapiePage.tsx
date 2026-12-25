@@ -170,7 +170,14 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
     if (unitLower === 'penne' || /insulina|lantus|humalog|novorapid|tresiba|toujeo|abasaglar|fiasp|apidra|levemir|solostar/i.test(lower)) return 5;
     if (/clexane|enoxaparina/i.test(lower)) return /6000|8000|10000/.test(lower) ? 10 : 6;
     if (/dobetin|cianocobalamina|b12/i.test(lower) || unitLower === 'fiale') return 5;
-    if (/fentanil|buprenorfina|transtec|matrifen|cerott/i.test(lower) || unitLower === 'cer') return 5;
+    // Cerotti giornalieri (Exelon/Rivastigmina, Nitroglicerina): confezione commerciale da 30 cerotti
+    if (/exelon|rivastigmin|deponit|epinitril|adesitrin|nitroglic/i.test(lower)) return 30;
+    // Cerotti settimanali (Butrans): confezione commerciale da 4 cerotti
+    if (/butrans/i.test(lower)) return 4;
+    // Cerotti a 72 ore (Fentanyl, Transtec, Matrifen, Durogesic) e generici: confezione commerciale da 5 cerotti
+    if (/fentanil|fentanyl|buprenorfina|transtec|matrifen|durogesic|cerott/i.test(lower) || unitLower === 'cer') return 5;
+    // Bustine lassative osmotiche standard (Movicol, Macrogol, Regolint): confezione da 20 bustine
+    if (/movicol|macrogol|regolint|molaxole/i.test(lower)) return 20;
     // Riconosce tutte le forme multidose (colliri abbreviati COLL./COLL, gocce, spray, inalatori, creme, sciroppi, clismi)
     if (/gtt|gocce|puff|spray|inalat|respimat|aerosol|\bneb\.?(?:\s|$)|\bcoll(?:\.|\b)|collir|oftalm|crema|pomata|\bpom\.?(?:\s|$)|unguento|\bung\.?(?:\s|$)|\bgel\b|clism|microclism|peretta|sciropp|\bsci\.?(?:\s|$)|\bscir\.?(?:\s|$)|\bsoluz|\bsol\.(?:\s|$)|\bsosp/i.test(lower)) return 1;
 
