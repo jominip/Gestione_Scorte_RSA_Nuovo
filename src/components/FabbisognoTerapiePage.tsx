@@ -290,13 +290,18 @@ if (/clexane|enoxaparina|seledie|fraxiparina|innohep/i.test(nome)) {
       return { quantita_31gg: fialeGiorno * 31, unita: 'fiale' };
     }
 
-    // Cerotti transdermici
-    if (/cerott|cer\b|transderm/i.test(nome)) {
-      if (isSettimanale) return { quantita_31gg: 4, unita: 'cer' };
-      if (/72\s*h|3\s*giorn|ogni\s*3/i.test(nome) || fr === 'm10' || fr === 't3') {
-        return { quantita_31gg: 10, unita: 'cer' }; // Cambio ogni 72h = 10 cerotti al mese
+    // Cerotti transdermici (riconoscimento sia per dicitura generica che per molecola/marchio commerciale)
+    if (/cerott|cer\b|transderm|fentanil|fentanyl|matrifen|durogesic|transtec|butrans|exelon|rivastigmin|deponit|epinitril|adesitrin/i.test(nome)) {
+      // 1. Cerotti settimanali (es. Butrans o prescrizioni a frequenza 7 giorni): 4 cerotti/mese
+      if (isSettimanale || /butrans|ogni\s*7\s*giorn/i.test(nome)) {
+        return { quantita_31gg: 4, unita: 'cer' };
       }
-      // In RSA un cerotto giornaliero è 1/die (max 2). Se qNum > 2 è un refuso/orario in q
+      // 2. Cerotti a 72 ore (Fentanyl, Durogesic, Matrifen, Transtec, Buprenorfina): cambio ogni 3 giorni = 10 cerotti/mese
+      // Clinicamente questi principi attivi durano sempre 72h, anche se non esplicitato nel testo
+      if (/72\s*h|3\s*giorn|ogni\s*3|ogni\s*72/i.test(nome) || fr === 'm10' || fr === 't3' || /fentanil|fentanyl|matrifen|durogesic|transtec|buprenorfin/i.test(nome)) {
+        return { quantita_31gg: 10, unita: 'cer' };
+      }
+      // 3. Cerotti giornalieri (Rivastigmina/Exelon, Nitroglicerina/Deponit/Epinitril): 1 al giorno (max 2)
       const cerGiorno = qNum > 2 ? 1 : (qNum || 1);
       return { quantita_31gg: cerGiorno * 31, unita: 'cer' };
     }
