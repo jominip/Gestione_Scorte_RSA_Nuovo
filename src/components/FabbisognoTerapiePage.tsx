@@ -313,7 +313,11 @@ if (/clexane|enoxaparina|seledie|fraxiparina|innohep/i.test(nome)) {
     }
 
     // Tutte le forme multidose non iniettabili: unita 'confez' (MAI 'fl', riservato a fiale/flaconi iniettabili)
-    if (/gtt|gocce|puff|spray|inalat|respimat|aerosol|\bneb\.?(?:\s|$)|\bcoll(?:\.|\b)|collir|oftalm|crema|pomata|\bpom\.?(?:\s|$)|unguento|\bung\.?(?:\s|$)|\bgel\b|clism|microclism|peretta|sciropp|\bsci\.?(?:\s|$)|\bscir\.?(?:\s|$)|\bsoluz|\bsol\.(?:\s|$)|\bsosp/i.test(nome)) {
+    // Include anche farmaci in gocce orali scritti con concentrazione mg/ml (Haldol, Delorazepam, Minias, En, Lexotan, Xanax)
+    if (
+      /gtt|gocce|puff|spray|inalat|respimat|aerosol|\bneb\.?(?:\s|$)|\bcoll(?:\.|\b)|collir|oftalm|crema|pomata|\bpom\.?(?:\s|$)|unguento|\bung\.?(?:\s|$)|\bgel\b|clism|microclism|peretta|sciropp|\bsci\.?(?:\s|$)|\bscir\.?(?:\s|$)|\bsoluz|\bsol\.(?:\s|$)|\bsosp/i.test(nome) ||
+      (/\b(?:delorazepam|haloperidol|haldol|minias|lorazepam|alprazolam|lexotan|en\b)\b/i.test(nome) && /mg\/ml/i.test(nome))
+    ) {
       return { quantita_31gg: 1, unita: 'confez' };
     }
 
