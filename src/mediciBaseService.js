@@ -23,7 +23,16 @@ function getPackSizeLocale(nomeFarmaco) {
   if (/insulina|lantus|novorapid|humalog|toujeo|tresiba|abasaglar|fiasp|apidra|levemir|solostar|flexpen|kwikpen/i.test(lower)) return 5;
   if (/clexane|enoxaparina/i.test(lower)) return /6000|8000|10000/.test(lower) ? 10 : 6;
   if (/dobetin|cianocobalamina|b12/i.test(lower)) return 5;
-  if (/cerott|cer\b|transderm|fentanil|buprenorfina|transtec|matrifen/i.test(lower)) return 5;
+  // Catapresan TTS (Clonidina cerotti): confezione commerciale da 2 cerotti
+  if (/catapresan/i.test(lower)) return 2;
+  // Cerotti giornalieri (Nitroglicerina, Epinitril, Deponit, Adesitrin, Minitran, Exelon, Rivastigmina): 30 cerotti
+  if (/nitroglic|epinitril|deponit|adesitrin|minitran|exelon|rivastigmin/i.test(lower)) return 30;
+  // Cerotti settimanali (Butrans): 4 cerotti
+  if (/butrans/i.test(lower)) return 4;
+  // Cerotti a 72h (Fentanyl, Transtec, Matrifen, Durogesic) e generici: 5 cerotti
+  if (/cerott|cer\b|transderm|fentanil|fentanyl|buprenorfina|transtec|matrifen|durogesic/i.test(lower)) return 5;
+  // Lassativi osmotici in bustine (Movicol, Macrogol, Regolint): 20 bustine
+  if (/movicol|macrogol|regolint|molaxole/i.test(lower)) return 20;
   if (/olprezide|olmesartan|cymbalta|duloxetina/i.test(lower)) return 28;
   if (/deursil\s*450/i.test(lower)) return 20;
   return 30; // Default compresse standard
