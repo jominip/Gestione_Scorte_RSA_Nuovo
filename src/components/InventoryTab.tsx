@@ -1135,29 +1135,33 @@ export default function InventoryTab({
     const addQty = Math.max(0, parseInt(addQtyStr, 10) || 0);
     try {
       setSaving(true);
-      await onAdd({
-        active_ingredient: ai.trim(),
-        dosage: dos.trim(),
-        item_type: type,
-        commercial_name: cn.trim(),
-        pack_size: finalPack,
-                qty_mc: addField === 'qty_mc' ? addQty : 0,
-        qty_pt: addField === 'qty_pt' ? addQty : 0,
-        qty_1: addField === 'qty_1' ? addQty : 0,
-        qty_2: addField === 'qty_2' ? addQty : 0,
-        qty_3: addField === 'qty_3' ? addQty : 0,
-        qty_pl: addField === 'qty_pl' ? addQty : 0,
-        category,
-        updated_at: new Date().toISOString(),
+      if (category === 'farmaco' && trFrom === 'qty_pl') {
+        const destPianoMap: Record<string, PianoOperativo> = {
+          qty_pt: 'PT',
+          qty_1: '1',
+          qty_2: '2',
+          qty_3: '3',
+        };
+        const destPiano = destPianoMap[trTo];
+        if (destPiano) {
+          try {
+            await trasferisciLottiPLaPiano(transferLive.id, destPiano, n);
+          } catch (e) {
+            console.warn('[InventoryTab] Errore trasferimento lotti PL->Piano:', e);
+          }
+        }
+      }
+      await onUpdate(transferLive.id, {
+        [trFrom]: available - n,
+        [trTo]: (transferLive[trTo] || 0) + n,
       });
-      setAi('');
-      setDos('');
-      setCn('');
-      setPackStr('1');
-            setAddQtyStr('0');
-      setShowForm(false);
+      if (category === 'farmaco') {
+        loadLotti();
+      }
+      setTransferMed(null);
     } catch (err) {
-      console.error('Errore:', err);
+      console.error('Errore trasferimento:', err);
+      setTrError('Non riuscito. Riprova.');
     } finally {
       setSaving(false);
     }
