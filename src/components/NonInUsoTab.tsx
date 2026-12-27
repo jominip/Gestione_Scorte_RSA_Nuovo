@@ -923,7 +923,7 @@ export default function NonInUsoTab({ medications, onAdd, onUpdate, onBack }: Pr
                 value={modForm.tipo}
                 onChange={(e) => { setModForm({ ...modForm, tipo: e.target.value }); setModErr(''); }}
               >
-                {!ITEM_TYPES.includes(modForm.tipo) && <option value={modForm.tipo}>{modForm.tipo}</option>}
+                {!(ITEM_TYPES as readonly string[]).includes(modForm.tipo) && <option value={modForm.tipo}>{modForm.tipo}</option>}
                 {ITEM_TYPES.map((t: string) => (
                   <option key={t} value={t}>{t}</option>
                 ))}
