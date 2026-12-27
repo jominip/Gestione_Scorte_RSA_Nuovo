@@ -624,7 +624,7 @@ async function executeRpc(fnName: string, params: Record<string, any> = {}): Pro
             },
           });
           break;
-        } catch (err: any) {
+       } catch (err: any) {
           if (err?.code === 409 && attempt < 2) {
             nextId += 1;
             continue;
@@ -633,8 +633,24 @@ async function executeRpc(fnName: string, params: Record<string, any> = {}): Pro
         }
       }
 
+      const pianoCanonico = normalizzaPianoCanonico(piano);
+      if (pianoCanonico) {
+        try {
+          await scaricaLottiFEFO({
+            medicationId,
+            piano: pianoCanonico,
+            quantitaDaScalare: scatole,
+            giacenzaPrima: currentQty,
+          });
+        } catch (lottiErr) {
+          console.warn('[lotti] Scarico non bloccante prelievo_scatole fallito:', lottiErr);
+        }
+      }
+
       return { data: null, error: null };
     }
+
+    if (fnName === 'invia_segnalazione_prelievo') {
 
     if (fnName === 'invia_segnalazione_prelievo') {
       const collega = String(params.p_collega ?? '').trim();
