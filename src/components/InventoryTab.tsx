@@ -456,8 +456,18 @@ export default function InventoryTab({
   const [receiveOpen, setReceiveOpen] = useState(false);
   const [floorFilter, setFloorFilter] = useState<string>('all');
   const [includeCommercialName, setIncludeCommercialName] = useState(true);
-    const [includeType, setIncludeType] = useState(true);
-   const [showNonInUso, setShowNonInUso] = useState(false);
+  const [includeType, setIncludeType] = useState(true);
+  const [showNonInUso, setShowNonInUso] = useState(false);
+  const [showScadenzeTab, setShowScadenzeTab] = useState(false);
+  const [lottiList, setLottiList] = useState<LottoScadenza[]>([]);
+  const [activePopoverLottoId, setActivePopoverLottoId] = useState<string | null>(null);
+  const [scadenzeConfermateHash, setScadenzeConfermateHash] = useState<string>(() => {
+    try {
+      return localStorage.getItem('rsa_scadenze_confermate_hash') || '';
+    } catch {
+      return '';
+    }
+  });
   const [moveNonInUso, setMoveNonInUso] = useState<any | null>(null);
     const [moveError, setMoveError] = useState('');
   const [moveFrom, setMoveFrom] = useState('qty_pt');
