@@ -396,7 +396,7 @@ if (fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome)) {
 
       let terapieEstratte: any[] = [];
 
-      righe.forEach(row => {
+      righe.forEach((row: any) => {
         let rawData = row?.dati !== undefined ? row.dati : row;
         if (typeof rawData === 'string') {
           try {
