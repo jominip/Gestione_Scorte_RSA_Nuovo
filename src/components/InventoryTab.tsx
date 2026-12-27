@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Search, Plus, Trash2, X, EyeOff, Eye, AlertTriangle, Camera, Download, Filter, Clock, ArrowUpRight, ArrowDownRight, ArrowUpDown, ArrowUp, ArrowDown, Printer, ShoppingCart, CheckCircle2, Lock, Unlock, ArrowRightLeft, Pill, FolderInput, Pencil } from 'lucide-react';
+import { Search, Plus, Trash2, X, EyeOff, Eye, AlertTriangle, Camera, Download, Filter, Clock, ArrowUpRight, ArrowDownRight, ArrowUpDown, ArrowUp, ArrowDown, Printer, ShoppingCart, CheckCircle2, Lock, Unlock, ArrowRightLeft, Pill, FolderInput, Pencil, Calendar } from 'lucide-react';
 import {
   totalQty,
   ITEM_TYPES,
@@ -13,6 +13,17 @@ import { isTopico } from '@/lib/topici';
 import ScannerModal from '@/components/ScannerModal';
 import ReceiveModal from '@/components/ReceiveModal';
 import NonInUsoTab from '@/components/NonInUsoTab';
+import ScadenzeTab from '@/components/ScadenzeTab';
+import {
+  fetchTuttiLotti,
+  rimuoviLottiPerFarmaco,
+  trasferisciLottiPLaPiano,
+  giorniAllaScadenza,
+  classificaUrgenza,
+  formatScadenzaItaliana,
+  type LottoScadenza,
+  type PianoOperativo,
+} from '@/lib/lottiService';
 import { caricaStatoTerapie } from '../statoService';
 import {
   calcolaDistribuzionePianiCompleta,
