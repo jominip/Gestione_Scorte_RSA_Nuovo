@@ -2336,6 +2336,100 @@ const handleMoveToNonInUso = async () => {
                                 />
                               </div>
 
+                              {category === 'farmaco' && (() => {
+                                const medLotti = lottiByMedId.get(med.id) || [];
+                                if (medLotti.length === 0) return null;
+                                const firstLotto = medLotti[0];
+                                const gg = giorniAllaScadenza(firstLotto.scadenza_iso);
+                                const urg = classificaUrgenza(gg);
+                                const isPopoverOpen = activePopoverLottoId === med.id;
+
+                                const badgeStyle = urg === 'scaduto'
+                                  ? 'bg-rose-100 text-rose-800 border-rose-300'
+                                  : urg === 'entro_30'
+                                  ? 'bg-orange-100 text-orange-800 border-orange-300'
+                                  : urg === 'entro_60'
+                                  ? 'bg-amber-100 text-amber-800 border-amber-300'
+                                  : 'bg-emerald-50 text-emerald-700 border-emerald-200';
+
+                                const label = urg === 'scaduto'
+                                  ? 'SCADUTO'
+                                  : urg === 'entro_30'
+                                  ? `${gg} gg`
+                                  : formatScadenzaItaliana(firstLotto.scadenza_iso, firstLotto.scadenza_label);
+
+                                return (
+                                  <div className="relative inline-block no-print">
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setActivePopoverLottoId(isPopoverOpen ? null : med.id);
+                                      }}
+                                      className={`px-1.5 py-0.5 rounded text-[9px] font-bold border whitespace-nowrap cursor-pointer transition-colors ${badgeStyle}`}
+                                      title={`Lotto: ${firstLotto.lotto || '—'} (Piano ${firstLotto.piano}) - Clicca per dettaglio`}
+                                    >
+                                      {label}
+                                    </button>
+
+                                    {isPopoverOpen && (
+                                      <div
+                                        className="absolute left-0 top-full mt-1 z-50 bg-white border border-slate-300 rounded-xl shadow-2xl p-2.5 min-w-[250px] text-left text-slate-800 text-[11px] animate-in fade-in zoom-in-95"
+                                        onClick={(e) => e.stopPropagation()}
+                                      >
+                                        <div className="flex items-center justify-between border-b pb-1.5 mb-1.5">
+                                          <span className="font-bold text-slate-900">Lotti Attivi ({medLotti.length})</span>
+                                          <button
+                                            type="button"
+                                            onClick={() => setActivePopoverLottoId(null)}
+                                            className="text-slate-400 hover:text-slate-600 p-0.5"
+                                          >
+                                            <X className="h-3 w-3" />
+                                          </button>
+                                        </div>
+                                        <div className="max-h-40 overflow-y-auto space-y-1">
+                                          {medLotti.map((lot) => {
+                                            const gL = giorniAllaScadenza(lot.scadenza_iso);
+                                            const uL = classificaUrgenza(gL);
+                                            return (
+                                              <div key={lot.id} className="flex items-center justify-between gap-2 p-1 rounded bg-slate-50 border border-slate-100">
+                                                <div>
+                                                  <span className="font-bold text-teal-800">Piano {lot.piano}: </span>
+                                                  <span className="font-mono">{lot.lotto || '—'}</span>
+                                                  <div className="text-[10px] text-slate-500">
+                                                    Scad: {formatScadenzaItaliana(lot.scadenza_iso, lot.scadenza_label)}
+                                                  </div>
+                                                </div>
+                                                <div className="text-right">
+                                                  <span className="font-bold">{lot.quantita} sc</span>
+                                                  <div className={`text-[9px] font-bold ${
+                                                    uL === 'scaduto' ? 'text-rose-600' : uL === 'entro_30' ? 'text-orange-600' : 'text-slate-400'
+                                                  }`}>
+                                                    {uL === 'scaduto' ? 'Scaduto' : `${gL} gg`}
+                                                  </div>
+                                                </div>
+                                              </div>
+                                            );
+                                          })}
+                                        </div>
+                                        <div className="pt-1.5 mt-1 border-t text-right">
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setActivePopoverLottoId(null);
+                                              setShowScadenzeTab(true);
+                                            }}
+                                            className="text-[10px] text-teal-700 font-bold hover:underline"
+                                          >
+                                            Apri registro completo →
+                                          </button>
+                                        </div>
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })()}
+
                               <button
                                 type="button"
                                 onClick={() => handleToggleRowOrder(med)}
