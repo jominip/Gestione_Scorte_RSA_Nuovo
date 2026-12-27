@@ -1486,6 +1486,25 @@ const handleMoveToNonInUso = async () => {
             </button>
           )}
 
+          {category === 'farmaco' && (
+            <button
+              type="button"
+              onClick={() => setShowScadenzeTab(true)}
+              className={`btn-secondary whitespace-nowrap ${
+                criticiLotti.length > 0 ? 'bg-amber-50 border-amber-400 text-amber-800' : ''
+              }`}
+              title="Registro Lotti e Scadenze (FEFO)"
+            >
+              <Calendar className="h-4 w-4 text-amber-600" />
+              <span className="hidden sm:inline">Scadenze & Lotti</span>
+              {criticiLotti.length > 0 && (
+                <span className="bg-amber-500 text-white text-[10px] px-1.5 py-0.2 rounded-full font-extrabold ml-1">
+                  {criticiLotti.length}
+                </span>
+              )}
+            </button>
+          )}
+
           {/* Pulsante Sblocca / Blocca Modifiche con PIN */}
           {!isUnlocked ? (
             <button
