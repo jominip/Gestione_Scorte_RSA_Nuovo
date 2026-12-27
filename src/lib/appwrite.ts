@@ -1,4 +1,5 @@
 import { Client, TablesDB, ID, Query } from 'appwrite';
+import { normalizzaPianoCanonico, scaricaLottiDaField, scaricaLottiFEFO } from './lottiService';
 
 const APPWRITE_ENDPOINT = 'https://fra.cloud.appwrite.io/v1';
 const APPWRITE_PROJECT_ID = '6b0bedff0014424373f6';
