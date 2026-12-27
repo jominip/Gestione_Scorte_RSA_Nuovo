@@ -484,7 +484,7 @@ if (fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome)) {
               : key.includes('|') ? key.split('|').slice(1).join('|').trim().toUpperCase()
               : '';
             if (nomeOspite && rawData?.liste?.listaDati) {
-              const ldMatch = Object.entries(rawData.liste.listaDati).find(([k, v]: [string, any]) => {
+              const ldMatch = (Object.entries(rawData.liste.listaDati) as [string, any][]).find(([k, v]) => {
                 const kUp = k.toUpperCase();
                 const vNome = String(v?.nome || v?.n || '').toUpperCase();
                 return kUp.includes(nomeOspite) || vNome === nomeOspite;
