@@ -9,6 +9,7 @@ const supabaseAnonKey = 'sb_publishable_ef5DMQQQNAQLZiTLEumwaw_T23eBZLn';
 
 const supabaseClient = createClient(supabaseUrl, supabaseAnonKey);
 export const supabase = (USE_APPWRITE ? appwriteSupabase : supabaseClient) as unknown as typeof supabaseClient;
+export const supabaseDirect = supabaseClient;
 
 export type ItemType =
   | 'Compresse'
