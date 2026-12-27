@@ -651,8 +651,6 @@ async function executeRpc(fnName: string, params: Record<string, any> = {}): Pro
     }
 
     if (fnName === 'invia_segnalazione_prelievo') {
-
-    if (fnName === 'invia_segnalazione_prelievo') {
       const collega = String(params.p_collega ?? '').trim();
       const errore = String(params.p_errore ?? '').trim();
       if (!collega) {
