@@ -532,6 +532,55 @@ export default function InventoryTab({
     return () => { isMounted = false; };
   }, [category, medications]);
 
+  const loadLotti = async () => {
+    if (category !== 'farmaco') return;
+    try {
+      const data = await fetchTuttiLotti();
+      setLottiList(data);
+    } catch (err) {
+      console.warn('[InventoryTab] Errore caricamento lotti:', err);
+    }
+  };
+
+  useEffect(() => {
+    if (category === 'farmaco') {
+      loadLotti();
+    }
+  }, [category, medications]);
+
+  const lottiByMedId = useMemo(() => {
+    const map = new Map<string, LottoScadenza[]>();
+    for (const item of lottiList) {
+      const arr = map.get(item.medication_id) || [];
+      arr.push(item);
+      map.set(item.medication_id, arr);
+    }
+    for (const arr of map.values()) {
+      arr.sort((a, b) => a.scadenza_iso.localeCompare(b.scadenza_iso));
+    }
+    return map;
+  }, [lottiList]);
+
+  const criticiLotti = useMemo(() => {
+    return lottiList.filter((item) => giorniAllaScadenza(item.scadenza_iso) <= 30);
+  }, [lottiList]);
+
+  const criticiHash = useMemo(() => {
+    if (criticiLotti.length === 0) return '';
+    return criticiLotti.map((l) => `${l.id}_${l.scadenza_iso}`).sort().join('|');
+  }, [criticiLotti]);
+
+  const mostraBannerScadenze = useMemo(() => {
+    return criticiLotti.length > 0 && criticiHash !== scadenzeConfermateHash;
+  }, [criticiLotti, criticiHash, scadenzeConfermateHash]);
+
+  const handleConfermaScadenze = () => {
+    try {
+      localStorage.setItem('rsa_scadenze_confermate_hash', criticiHash);
+    } catch {}
+    setScadenzeConfermateHash(criticiHash);
+  };
+
   const handleConfermaPresaVisione = () => {
     salvaConfermaDistribuzione();
     setAvvisoChiuso(true);
