@@ -750,7 +750,17 @@ export default function InventoryTab({
       setEliminati((prev) => new Set(prev).add(key));
     }
     if (!med.isProntuarioVirtual) {
+      if (category === 'farmaco') {
+        try {
+          await rimuoviLottiPerFarmaco(med.id);
+        } catch (e) {
+          console.warn('[InventoryTab] Cleanup lotti farmaco ignorato:', e);
+        }
+      }
       await onDelete(med.id);
+      if (category === 'farmaco') {
+        loadLotti();
+      }
     }
   };
   const fullList = useMemo(() => {
