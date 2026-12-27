@@ -1325,6 +1325,17 @@ const handleMoveToNonInUso = async () => {
 
   const nameCol = category === 'farmaco' ? 'Principio Attivo' : 'Nome Presidio';
 
+  if (showScadenzeTab && category === 'farmaco') {
+    return (
+      <ScadenzeTab
+        onBack={() => setShowScadenzeTab(false)}
+        medications={medications}
+        isUnlocked={isUnlocked}
+        onChanged={loadLotti}
+      />
+    );
+  }
+
   if (showNonInUso && category === 'farmaco') {
         return (
       <NonInUsoTab
