@@ -634,7 +634,7 @@ export const ScadenzeTab: React.FC<ScadenzeTabProps> = ({
           <span style={{ fontSize: '12px', fontWeight: 600, color: '#475569', marginRight: '4px' }}>Piano:</span>
           {(['tutti', 'PT', '1', '2', '3', 'PL'] as const).map((p) => {
             const isSelected = filtroPiano === p;
-            const label = p === 'tutti' ? 'Tutti' : p === 'PL' ? 'PL' : `P${p}`;
+            const label = p === 'tutti' ? 'Tutti' : p === 'PT' || p === 'PL' ? p : `P${p}`;
             return (
               <button
                 key={p}
