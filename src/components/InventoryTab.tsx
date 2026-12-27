@@ -1309,6 +1309,9 @@ const handleMoveToNonInUso = async () => {
       }
 
       await onUpdate(live.id, { [moveFrom]: disponibili - n, updated_at: nowIso });
+      if (category === 'farmaco') {
+        loadLotti();
+      }
       setMoveNonInUso(null);
       setMoveScad('');
       setMoveError('');
