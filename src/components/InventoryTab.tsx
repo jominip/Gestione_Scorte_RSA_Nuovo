@@ -2361,20 +2361,20 @@ const handleMoveToNonInUso = async () => {
                                 if (medLotti.length === 0) return null;
                                 const firstLotto = medLotti[0];
                                 const gg = giorniAllaScadenza(firstLotto.scadenza_iso);
-                                const urg = classificaUrgenza(gg);
+                                const urg = classificaUrgenza(firstLotto.scadenza_iso);
                                 const isPopoverOpen = activePopoverLottoId === med.id;
 
                                 const badgeStyle = urg === 'scaduto'
                                   ? 'bg-rose-100 text-rose-800 border-rose-300'
-                                  : urg === 'entro_30'
+                                  : urg === 'entro_30_giorni'
                                   ? 'bg-orange-100 text-orange-800 border-orange-300'
-                                  : urg === 'entro_60'
+                                  : urg === 'entro_60_giorni'
                                   ? 'bg-amber-100 text-amber-800 border-amber-300'
                                   : 'bg-emerald-50 text-emerald-700 border-emerald-200';
 
                                 const label = urg === 'scaduto'
                                   ? 'SCADUTO'
-                                  : urg === 'entro_30'
+                                  : urg === 'entro_30_giorni'
                                   ? `${gg} gg`
                                   : formatScadenzaItaliana(firstLotto.scadenza_iso, firstLotto.scadenza_label);
 
@@ -2410,7 +2410,7 @@ const handleMoveToNonInUso = async () => {
                                         <div className="max-h-40 overflow-y-auto space-y-1">
                                           {medLotti.map((lot) => {
                                             const gL = giorniAllaScadenza(lot.scadenza_iso);
-                                            const uL = classificaUrgenza(gL);
+                                            const uL = classificaUrgenza(lot.scadenza_iso);
                                             return (
                                               <div key={lot.id} className="flex items-center justify-between gap-2 p-1 rounded bg-slate-50 border border-slate-100">
                                                 <div>
@@ -2423,7 +2423,7 @@ const handleMoveToNonInUso = async () => {
                                                 <div className="text-right">
                                                   <span className="font-bold">{lot.quantita} sc</span>
                                                   <div className={`text-[9px] font-bold ${
-                                                    uL === 'scaduto' ? 'text-rose-600' : uL === 'entro_30' ? 'text-orange-600' : 'text-slate-400'
+                                                    uL === 'scaduto' ? 'text-rose-600' : uL === 'entro_30_giorni' ? 'text-orange-600' : 'text-slate-400'
                                                   }`}>
                                                     {uL === 'scaduto' ? 'Scaduto' : `${gL} gg`}
                                                   </div>
