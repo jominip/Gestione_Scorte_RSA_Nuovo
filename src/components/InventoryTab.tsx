@@ -1621,6 +1621,49 @@ const handleMoveToNonInUso = async () => {
         </div>
       )}
 
+      {/* BANNER SCADENZE & LOTTI: VISIBILE SE CI SONO LOTTI SCADUTI O ENTRO 30 GG FINCHÉ NON SI CLICCA OK */}
+      {category === 'farmaco' && mostraBannerScadenze && (
+        <div className="no-print bg-amber-50 border-2 border-amber-400 rounded-2xl p-4 shadow-sm animate-in fade-in slide-in-from-top-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="p-2 bg-amber-100 text-amber-800 rounded-xl shrink-0 mt-0.5">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <div>
+                <h4 className="text-sm font-bold text-amber-950 flex items-center gap-2 flex-wrap">
+                  <span>Avviso Lotti in Scadenza o Scaduti</span>
+                  <span className="bg-amber-200 text-amber-900 text-xs px-2 py-0.5 rounded-full font-extrabold">
+                    {criticiLotti.length} {criticiLotti.length === 1 ? 'lotto critico' : 'lotti critici'}
+                  </span>
+                </h4>
+                <p className="text-xs text-amber-800 mt-0.5 leading-relaxed">
+                  Sono presenti lotti scaduti o in scadenza imminente entro 30 giorni.
+                  Verifica il registro FEFO per programmare lo smaltimento o il consumo tempestivo nei reparti.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+              <button
+                type="button"
+                onClick={() => setShowScadenzeTab(true)}
+                className="btn-secondary text-xs bg-white hover:bg-slate-50 border-amber-300 text-amber-900 shadow-sm"
+              >
+                📋 Registro Scadenze ({criticiLotti.length})
+              </button>
+              <button
+                type="button"
+                onClick={handleConfermaScadenze}
+                className="btn-primary text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm"
+                title="Conferma presa visione (l'avviso non ricomparirà fino alla comparsa di nuovi lotti critici)"
+              >
+                ✓ Ho preso visione / OK
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* BANNER DISTRIBUZIONE PIANI: VISIBILE FINCHÉ NON SI CLICCA OK E SOLO SE CI SONO CRITICITÀ */}
       {category === 'farmaco' && !avvisoChiuso && avvisiCritici.length > 0 && (
         <div className="no-print bg-amber-50 border-2 border-amber-400 rounded-2xl p-4 shadow-sm animate-in fade-in slide-in-from-top-2">
