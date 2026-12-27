@@ -1,0 +1,1 @@
+export function esportaExcelMedico(medicoObj: any, onError?: (errText: any) => void): any;
