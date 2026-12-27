@@ -9,16 +9,15 @@ import {
   type PianoCanonico,
   type UrgenzaScadenza
 } from '../lib/lottiService';
-import type { Medication } from '../lib/supabase';
 
 interface ScadenzeTabProps {
   onBack: () => void;
-  medications?: Medication[];
+  medications?: any[];
   isUnlocked?: boolean;
   onChanged?: () => void;
 }
 
-type FiltroUrgenza = 'tutte' | 'critici' | 'scaduti' | 'entro_30' | 'entro_60' | 'ok';
+type FiltroUrgenza = 'tutte' | 'critici' | 'scaduti' | 'entro_30_giorni' | 'entro_60_giorni' | 'ok';
 type FiltroPiano = 'tutti' | PianoCanonico;
 
 export const ScadenzeTab: React.FC<ScadenzeTabProps> = ({
@@ -38,8 +37,8 @@ export const ScadenzeTab: React.FC<ScadenzeTabProps> = ({
   const [filtroUrgenza, setFiltroUrgenza] = useState<FiltroUrgenza>('tutte');
 
   // Stato eliminazione inline (zero window.confirm)
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | number | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | number | null>(null);
 
   // Controllo sblocco PIN (da prop o da sessionStorage)
   const effectiveUnlocked = useMemo(() => {
@@ -79,12 +78,12 @@ export const ScadenzeTab: React.FC<ScadenzeTabProps> = ({
     loadData();
   }, [loadData]);
 
-  // Dizionario farmaci da medications per arricchire la ricerca su dosaggi e principi attivi
+  // Dizionario farmaci per arricchire la ricerca su dosaggi e principi attivi
   const medsMap = useMemo(() => {
-    const map = new Map<string, Medication>();
+    const map = new Map<string, any>();
     for (const m of medications) {
       if (m && m.id) {
-        map.set(m.id, m);
+        map.set(String(m.id), m);
       }
     }
     return map;
@@ -103,18 +102,17 @@ export const ScadenzeTab: React.FC<ScadenzeTabProps> = ({
     let totScatole = 0;
 
     for (const item of lotti) {
-      const gg = giorniAllaScadenza(item.scadenza_iso);
-      const urg = classificaUrgenza(gg);
+      const urg: UrgenzaScadenza = classificaUrgenza(item.scadenza_iso);
       const qta = item.quantita || 0;
       totScatole += qta;
 
       if (urg === 'scaduto') {
         scadutiCount += 1;
         scadutiScatole += qta;
-      } else if (urg === 'entro_30') {
+      } else if (urg === 'entro_30_giorni') {
         entro30Count += 1;
         entro30Scatole += qta;
-      } else if (urg === 'entro_60') {
+      } else if (urg === 'entro_60_giorni') {
         entro60Count += 1;
         entro60Scatole += qta;
       } else {
@@ -149,29 +147,32 @@ export const ScadenzeTab: React.FC<ScadenzeTabProps> = ({
       }
 
       // Filtro Urgenza
-      const gg = giorniAllaScadenza(item.scadenza_iso);
-      const urg = classificaUrgenza(gg);
+      const urg = classificaUrgenza(item.scadenza_iso);
 
       if (filtroUrgenza === 'critici') {
-        if (urg !== 'scaduto' && urg !== 'entro_30') return false;
+        if (urg !== 'scaduto' && urg !== 'entro_30_giorni') return false;
       } else if (filtroUrgenza === 'scaduti') {
         if (urg !== 'scaduto') return false;
-      } else if (filtroUrgenza === 'entro_30') {
-        if (urg !== 'entro_30') return false;
-      } else if (filtroUrgenza === 'entro_60') {
-        if (urg !== 'entro_60') return false;
+      } else if (filtroUrgenza === 'entro_30_giorni') {
+        if (urg !== 'entro_30_giorni') return false;
+      } else if (filtroUrgenza === 'entro_60_giorni') {
+        if (urg !== 'entro_60_giorni') return false;
       } else if (filtroUrgenza === 'ok') {
         if (urg !== 'ok') return false;
       }
 
-      // Filtro Ricerca Testuale (Nome, Lotto, Dosaggio/Principio Attivo se presente)
+      // Filtro Ricerca Testuale
       if (q) {
-        const medInfo = medsMap.get(item.medication_id);
+        const medInfo = medsMap.get(String(item.medication_id));
         const matchNome = (item.farmaco_nome || '').toLowerCase().includes(q);
         const matchLotto = (item.lotto || '').toLowerCase().includes(q);
-        const matchDosaggio = medInfo?.dosage ? medInfo.dosage.toLowerCase().includes(q) : false;
-        const matchPrincipio = medInfo?.principio_attivo ? medInfo.principio_attivo.toLowerCase().includes(q) : false;
-        const matchCommerciale = medInfo?.nome_commerciale ? medInfo.nome_commerciale.toLowerCase().includes(q) : false;
+        const matchDosaggio = medInfo?.dosage ? String(medInfo.dosage).toLowerCase().includes(q) : false;
+        const matchPrincipio = (medInfo?.active_ingredient || medInfo?.principio_attivo || medInfo?.name || '')
+          .toLowerCase()
+          .includes(q);
+        const matchCommerciale = (medInfo?.commercial_name || medInfo?.nome_commerciale || '')
+          .toLowerCase()
+          .includes(q);
 
         if (!matchNome && !matchLotto && !matchDosaggio && !matchPrincipio && !matchCommerciale) {
           return false;
@@ -182,8 +183,8 @@ export const ScadenzeTab: React.FC<ScadenzeTabProps> = ({
     });
   }, [lotti, filtroPiano, filtroUrgenza, searchQuery, medsMap]);
 
-  // Gestione Eliminazione Singola Riga Lotto con conferma inline (senza window.confirm)
-  const handleConfermaElimina = async (id: string) => {
+  // Gestione Eliminazione Singola Riga Lotto con conferma inline
+  const handleConfermaElimina = async (id: string | number) => {
     if (!effectiveUnlocked) {
       setErrorMsg('Funzionalità protetta: è necessario sbloccare la pagina con il PIN.');
       setConfirmDeleteId(null);
@@ -195,14 +196,10 @@ export const ScadenzeTab: React.FC<ScadenzeTabProps> = ({
     setSuccessMsg(null);
 
     try {
-      const ok = await eliminaLottoById(id);
-      if (ok) {
-        setLotti((prev) => prev.filter((l) => l.id !== id));
-        setSuccessMsg('Lotto rimosso correttamente dal registro scadenze.');
-        onChanged?.();
-      } else {
-        setErrorMsg('Errore durante la rimozione del lotto su Supabase.');
-      }
+      await eliminaLottoById(id);
+      setLotti((prev) => prev.filter((l) => String(l.id) !== String(id)));
+      setSuccessMsg('Lotto rimosso correttamente dal registro scadenze.');
+      onChanged?.();
     } catch (err: any) {
       console.error('[ScadenzeTab] Errore eliminazione lotto:', err);
       setErrorMsg('Si è verificato un errore durante la rimozione del lotto.');
@@ -221,7 +218,7 @@ export const ScadenzeTab: React.FC<ScadenzeTabProps> = ({
   // Helper stile badge urgenza
   const renderBadgeUrgenza = (scadenzaIso: string) => {
     const gg = giorniAllaScadenza(scadenzaIso);
-    const urg = classificaUrgenza(gg);
+    const urg = classificaUrgenza(scadenzaIso);
 
     if (urg === 'scaduto') {
       return (
@@ -244,7 +241,7 @@ export const ScadenzeTab: React.FC<ScadenzeTabProps> = ({
       );
     }
 
-    if (urg === 'entro_30') {
+    if (urg === 'entro_30_giorni') {
       return (
         <span
           style={{
@@ -265,7 +262,7 @@ export const ScadenzeTab: React.FC<ScadenzeTabProps> = ({
       );
     }
 
-    if (urg === 'entro_60') {
+    if (urg === 'entro_60_giorni') {
       return (
         <span
           style={{
@@ -334,7 +331,6 @@ export const ScadenzeTab: React.FC<ScadenzeTabProps> = ({
 
   return (
     <div className="scadenze-tab-wrapper" style={{ padding: '16px', maxWidth: '1400px', margin: '0 auto' }}>
-      {/* Stili di stampa dedicati A4 e reset visualizzazione */}
       <style>{`
         @media print {
           .no-print {
@@ -373,7 +369,7 @@ export const ScadenzeTab: React.FC<ScadenzeTabProps> = ({
         </div>
       </div>
 
-      {/* Header Superiore Standard */}
+      {/* Header Superiore */}
       <div
         className="no-print"
         style={{
@@ -451,7 +447,7 @@ export const ScadenzeTab: React.FC<ScadenzeTabProps> = ({
         </div>
       </div>
 
-      {/* Notifiche Inline (Success / Error) - Senza window.alert */}
+      {/* Notifiche Inline */}
       {errorMsg && (
         <div
           className="no-print"
@@ -514,7 +510,7 @@ export const ScadenzeTab: React.FC<ScadenzeTabProps> = ({
           marginBottom: '16px'
         }}
       >
-        {/* Card Scaduti */}
+        {/* Scaduti */}
         <div
           onClick={() => setFiltroUrgenza(filtroUrgenza === 'scaduti' ? 'tutte' : 'scaduti')}
           style={{
@@ -535,12 +531,12 @@ export const ScadenzeTab: React.FC<ScadenzeTabProps> = ({
           </div>
         </div>
 
-        {/* Card Entro 30 giorni */}
+        {/* Entro 30 giorni */}
         <div
-          onClick={() => setFiltroUrgenza(filtroUrgenza === 'entro_30' ? 'tutte' : 'entro_30')}
+          onClick={() => setFiltroUrgenza(filtroUrgenza === 'entro_30_giorni' ? 'tutte' : 'entro_30_giorni')}
           style={{
             backgroundColor: '#fff',
-            border: `2px solid ${filtroUrgenza === 'entro_30' ? '#ea580c' : '#fed7aa'}`,
+            border: `2px solid ${filtroUrgenza === 'entro_30_giorni' ? '#ea580c' : '#fed7aa'}`,
             borderRadius: '10px',
             padding: '12px 14px',
             cursor: 'pointer',
@@ -556,12 +552,12 @@ export const ScadenzeTab: React.FC<ScadenzeTabProps> = ({
           </div>
         </div>
 
-        {/* Card Entro 60 giorni */}
+        {/* Entro 60 giorni */}
         <div
-          onClick={() => setFiltroUrgenza(filtroUrgenza === 'entro_60' ? 'tutte' : 'entro_60')}
+          onClick={() => setFiltroUrgenza(filtroUrgenza === 'entro_60_giorni' ? 'tutte' : 'entro_60_giorni')}
           style={{
             backgroundColor: '#fff',
-            border: `2px solid ${filtroUrgenza === 'entro_60' ? '#ca8a04' : '#fef08a'}`,
+            border: `2px solid ${filtroUrgenza === 'entro_60_giorni' ? '#ca8a04' : '#fef08a'}`,
             borderRadius: '10px',
             padding: '12px 14px',
             cursor: 'pointer',
@@ -577,7 +573,7 @@ export const ScadenzeTab: React.FC<ScadenzeTabProps> = ({
           </div>
         </div>
 
-        {/* Card Totale Monitorato / Regolari */}
+        {/* Totale Monitorato / Regolari */}
         <div
           onClick={() => setFiltroUrgenza(filtroUrgenza === 'ok' ? 'tutte' : 'ok')}
           style={{
@@ -615,7 +611,6 @@ export const ScadenzeTab: React.FC<ScadenzeTabProps> = ({
           justifyContent: 'space-between'
         }}
       >
-        {/* Ricerca Testuale */}
         <div style={{ flex: '1 1 280px', position: 'relative' }}>
           <input
             type="text"
@@ -670,8 +665,8 @@ export const ScadenzeTab: React.FC<ScadenzeTabProps> = ({
               { id: 'tutte', label: 'Tutte' },
               { id: 'critici', label: 'Critici (≤30gg)' },
               { id: 'scaduti', label: 'Scaduti' },
-              { id: 'entro_30', label: '≤ 30 gg' },
-              { id: 'entro_60', label: '≤ 60 gg' },
+              { id: 'entro_30_giorni', label: '≤ 30 gg' },
+              { id: 'entro_60_giorni', label: '≤ 60 gg' },
               { id: 'ok', label: 'In regola' }
             ] as const
           ).map((u) => {
@@ -739,9 +734,16 @@ export const ScadenzeTab: React.FC<ScadenzeTabProps> = ({
               </tr>
             ) : (
               filteredLotti.map((item) => {
-                const medInfo = medsMap.get(item.medication_id);
+                const medInfo = medsMap.get(String(item.medication_id));
                 const isConfirming = confirmDeleteId === item.id;
                 const isDeleting = deletingId === item.id;
+
+                const sottotitolo = [
+                  medInfo?.active_ingredient || medInfo?.principio_attivo || medInfo?.name,
+                  medInfo?.dosage
+                ]
+                  .filter(Boolean)
+                  .join(' • ');
 
                 return (
                   <tr
@@ -759,9 +761,9 @@ export const ScadenzeTab: React.FC<ScadenzeTabProps> = ({
                     {/* Farmaco & Dettaglio */}
                     <td style={{ padding: '10px 14px' }}>
                       <div style={{ fontWeight: 700, color: '#0f172a' }}>{item.farmaco_nome}</div>
-                      {(medInfo?.dosage || medInfo?.principio_attivo) && (
+                      {sottotitolo && (
                         <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
-                          {[medInfo?.principio_attivo, medInfo?.dosage].filter(Boolean).join(' • ')}
+                          {sottotitolo}
                         </div>
                       )}
                     </td>
@@ -808,7 +810,7 @@ export const ScadenzeTab: React.FC<ScadenzeTabProps> = ({
                       )}
                     </td>
 
-                    {/* Azioni con Conferma Inline (Senza window.confirm) */}
+                    {/* Azioni con Conferma Inline */}
                     <td className="no-print" style={{ padding: '10px 14px', textAlign: 'center', whiteSpace: 'nowrap' }}>
                       {isConfirming ? (
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
@@ -881,7 +883,7 @@ export const ScadenzeTab: React.FC<ScadenzeTabProps> = ({
         </table>
       </div>
 
-      {/* Footer Riepilogo a piè di pagina */}
+      {/* Footer Riepilogo */}
       <div
         className="no-print"
         style={{
