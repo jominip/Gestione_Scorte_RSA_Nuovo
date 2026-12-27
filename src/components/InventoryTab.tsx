@@ -1216,10 +1216,34 @@ export default function InventoryTab({
 
     try {
       setSaving(true);
+      if (category === 'farmaco' && trFrom === 'qty_pl') {
+        const destPianoMap: Record<string, PianoOperativo> = {
+          qty_pt: 'PT',
+          qty_1: '1',
+          qty_2: '2',
+          qty_3: '3',
+        };
+        const destPiano = destPianoMap[trTo];
+        if (destPiano) {
+          try {
+            await trasferisciLottiPLaPiano({
+              medicationId: String(transferLive.id),
+              destPiano,
+              quantita: n,
+              farmacoNome: transferLive.active_ingredient,
+            });
+          } catch (e) {
+            console.warn('[InventoryTab] Errore trasferimento lotti PL->Piano:', e);
+          }
+        }
+      }
       await onUpdate(transferLive.id, {
         [trFrom]: available - n,
         [trTo]: (transferLive[trTo] || 0) + n,
       });
+      if (category === 'farmaco') {
+        loadLotti();
+      }
       setTransferMed(null);
     } catch (err) {
       console.error('Errore trasferimento:', err);
