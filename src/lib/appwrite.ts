@@ -541,6 +541,22 @@ async function executeRpc(fnName: string, params: Record<string, any> = {}): Pro
         },
       });
 
+      if (delta < 0) {
+        const scaricato = oldVal - nuovo;
+        if (scaricato > 0) {
+          try {
+            await scaricaLottiDaField({
+              medicationId: String(p_id),
+              field: p_field,
+              quantitaDaScalare: scaricato,
+              giacenzaPrima: oldVal,
+            });
+          } catch (lottiErr) {
+            console.warn('[lotti] Scarico non bloccante adjust_qty fallito:', lottiErr);
+          }
+        }
+      }
+
       return { data: nuovo, error: null };
     }
 
