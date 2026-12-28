@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { supabase, type Medication } from '@/lib/supabase';
+import { supabase, USE_APPWRITE, type Medication } from '@/lib/supabase';
+import { normalizzaPianoCanonico, scaricaLottiFEFO } from '@/lib/lottiService';
 
 const PIANI = ['PT', '1', '2', '3', 'MC', 'PL'];
 const QTY_PER_PIANO: Record<string, string> = {
