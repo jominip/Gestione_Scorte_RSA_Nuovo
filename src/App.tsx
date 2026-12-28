@@ -357,86 +357,10 @@ function MainApp() {
                 onMedicationUpdated={fetchMedications} 
               />
             )}
-                      {activeTab === 'prelievi' && <PrelieviTab />}
+                     {activeTab === 'prelievi' && <PrelieviTab />}
           </>
         )}
       </main>
-
-      {migraOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-4 border border-slate-200">
-            <div className="flex items-center justify-between border-b pb-3">
-              <h3 className="text-base font-bold text-slate-900">
-                Allineamento Sicuro Appwrite → Supabase
-              </h3>
-              {!migraInCorso && (
-                <button
-                  type="button"
-                  onClick={() => setMigraOpen(false)}
-                  className="text-xs text-slate-500 hover:text-slate-700 font-semibold"
-                >
-                  Chiudi
-                </button>
-              )}
-            </div>
-
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Questa operazione legge i dati attuali da Appwrite (in <b>sola lettura</b>, senza modificare nulla su Appwrite) e li aggiorna su Supabase (<code>medications</code>, <code>farmaci_non_in_uso</code>, <code>prelievi_log</code>, segnalazioni e sezioni).
-            </p>
-
-            {migraStato && (
-              <div className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-700 font-medium">
-                {migraStato}
-              </div>
-            )}
-
-            {migraEsito && (
-              <div
-                className={`rounded-xl border p-3.5 text-xs space-y-1.5 ${
-                  migraEsito.ok
-                    ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
-                    : 'bg-red-50 border-red-300 text-red-900'
-                }`}
-              >
-                <div className="font-bold">
-                  {migraEsito.ok ? '✅ Allineamento completato al 100%!' : '❌ Errore durante l’allineamento'}
-                </div>
-                {migraEsito.errore ? (
-                  <p>{migraEsito.errore}</p>
-                ) : (
-                  <ul className="space-y-0.5 text-[11px] list-disc pl-4">
-                    <li>Farmaci/Presidi allineati: <b>{migraEsito.medicationsMigrati}</b></li>
-                    <li>Voci obsolete rimosse: <b>{migraEsito.medicationsRimossiObsoleti}</b></li>
-                    <li>Lotti FEFO riallineati: <b>{migraEsito.lottiRiallineati}</b></li>
-                    <li>Farmaci non in uso: <b>{migraEsito.nonInUsoMigrati}</b></li>
-                    <li>Sezioni presidi: <b>{migraEsito.sezioniMigrate}</b> | Eliminati: <b>{migraEsito.eliminatiMigrati}</b></li>
-                    <li>Prelievi aggiunti: <b>{migraEsito.prelieviAggiunti}</b> | Segnalazioni aggiunte: <b>{migraEsito.segnalazioniAggiunte}</b></li>
-                  </ul>
-                )}
-              </div>
-            )}
-
-            <div className="flex items-center justify-end gap-2 pt-2 border-t">
-              <button
-                type="button"
-                disabled={migraInCorso}
-                onClick={() => setMigraOpen(false)}
-                className="btn-secondary text-xs"
-              >
-                Chiudi
-              </button>
-              <button
-                type="button"
-                disabled={migraInCorso}
-                onClick={avviaMigrazioneSupabase}
-                className="btn-primary text-xs font-bold"
-              >
-                {migraInCorso ? 'Allineamento in corso...' : 'Avvia Allineamento Ora'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
         </div>
   );
 }
