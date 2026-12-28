@@ -174,6 +174,22 @@ function MainApp() {
               setError("Errore durante l'aggiornamento: " + error.message);
               return;
             }
+            const nuovoVal = typeof data === 'number' ? data : Math.max(0, oldValue + delta);
+            if (!USE_APPWRITE && delta < 0) {
+              const scaricato = Math.max(0, oldValue - nuovoVal);
+              if (scaricato > 0) {
+                try {
+                  await scaricaLottiDaField({
+                    medicationId: id,
+                    field,
+                    quantitaDaScalare: scaricato,
+                    giacenzaPrima: oldValue,
+                  });
+                } catch (lottiErr) {
+                  console.warn('[lotti] Scarico non bloccante adjust_qty fallito:', lottiErr);
+                }
+              }
+            }
             updatedFields[field] = data;
           } else {
             updatedFields[field] = oldValue;
