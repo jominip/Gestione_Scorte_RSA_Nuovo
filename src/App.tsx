@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Package, Warehouse, Bandage, ShoppingCart, RefreshCw, ClipboardList } from 'lucide-react';
-import { supabase, type Medication, type MedicationInsert, needsOrder } from '@/lib/supabase';
+import { supabase, USE_APPWRITE, type Medication, type MedicationInsert, needsOrder } from '@/lib/supabase';
+import { scaricaLottiDaField } from '@/lib/lottiService';
 import InventoryTab from '@/components/InventoryTab';
 import OrdiniTab from '@/components/OrdiniTab';
 import PrelievoPage from '@/components/PrelievoPage';
