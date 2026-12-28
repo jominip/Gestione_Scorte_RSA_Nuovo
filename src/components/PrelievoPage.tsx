@@ -251,19 +251,46 @@ export default function PrelievoPage() {
 
     setSaving(true);
     const nonSalvate: Riga[] = [];
+    const deltaPerChiave = new Map<string, number>();
     let salvate = 0;
 
     for (const r of righe) {
       const m = r.medId ? medById.get(r.medId) : undefined;
+      const scatoleNum = parseInt(r.scatole, 10);
       const { error } = await supabase.rpc('prelievo_scatole', {
         p_collega: nomePulito,
         p_medication_id: r.medId,
         p_farmaco: m ? etichetta(m) : r.query,
         p_piano: r.piano,
-        p_scatole: parseInt(r.scatole, 10),
+        p_scatole: scatoleNum,
       });
-      if (error) nonSalvate.push({ ...r, errore: error.message });
-      else salvate++;
+      if (error) {
+        nonSalvate.push({ ...r, errore: error.message });
+      } else {
+        salvate++;
+        if (!USE_APPWRITE && r.medId) {
+          const pianoCanonico = normalizzaPianoCanonico(r.piano);
+          const col = QTY_PER_PIANO[r.piano];
+          const keyGiacenza = `${r.medId}|${r.piano}`;
+          const scalateFinora = deltaPerChiave.get(keyGiacenza) || 0;
+          const giacenzaBase = m && col ? Number((m as any)[col]) || 0 : 0;
+          const giacenzaPrima = Math.max(0, giacenzaBase - scalateFinora);
+          deltaPerChiave.set(keyGiacenza, scalateFinora + scatoleNum);
+
+          if (pianoCanonico && scatoleNum > 0) {
+            try {
+              await scaricaLottiFEFO({
+                medicationId: r.medId,
+                piano: pianoCanonico,
+                quantitaDaScalare: scatoleNum,
+                giacenzaPrima,
+              });
+            } catch (lottiErr) {
+              console.warn('[lotti] Scarico non bloccante prelievo_scatole fallito:', lottiErr);
+            }
+          }
+        }
+      }
     }
 
     await carica();
