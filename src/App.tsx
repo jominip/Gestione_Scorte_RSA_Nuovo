@@ -19,6 +19,19 @@ function MainApp() {
   const [ordiniPresidiOpen, setOrdiniPresidiOpen] = useState(false);
   const [showBackupReminder, setShowBackupReminder] = useState(false);
   const [backupDaysAgo, setBackupDaysAgo] = useState<number | null>(null);
+  const [migraOpen, setMigraOpen] = useState(false);
+  const [migraInCorso, setMigraInCorso] = useState(false);
+  const [migraStato, setMigraStato] = useState<string>('');
+  const [migraEsito, setMigraEsito] = useState<EsitoMigrazioneSupabase | null>(null);
+
+  const avviaMigrazioneSupabase = async () => {
+    setMigraInCorso(true);
+    setMigraEsito(null);
+    setMigraStato('Avvio lettura sola-lettura da Appwrite...');
+    const esito = await migraAppwriteSuSupabase((msg) => setMigraStato(msg));
+    setMigraEsito(esito);
+    setMigraInCorso(false);
+  };
 
   useEffect(() => {
     const checkBackup = () => {
