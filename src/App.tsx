@@ -263,9 +263,26 @@ function MainApp() {
                 <p className="text-xs text-slate-500">Le Residenze — Gestione condivisa</p>
               </div>
             </div>
-            <button onClick={handleRefresh} className="btn-secondary !p-2.5" title="Aggiorna">
-              <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
-            </button>
+            <div className="flex items-center gap-2">
+              {USE_APPWRITE && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMigraEsito(null);
+                    setMigraStato('');
+                    setMigraOpen(true);
+                  }}
+                  className="btn-secondary text-xs !py-2 !px-3 border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                  title="Copia in sola lettura i dati aggiornati da Appwrite a Supabase"
+                >
+                  <Database className="h-4 w-4 text-amber-700" />
+                  <span>Allinea su Supabase</span>
+                </button>
+              )}
+              <button onClick={handleRefresh} className="btn-secondary !p-2.5" title="Aggiorna">
+                <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
           </div>
         </div>
 
