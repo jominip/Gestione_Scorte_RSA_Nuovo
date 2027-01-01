@@ -68,13 +68,21 @@ function getPackSizePerArmadio(med, unita, manualOverrides) {
 
   const info = `${med.active_ingredient || ''} ${med.commercial_name || ''} ${med.item_type || ''}`.toLowerCase();
   const unitLower = String(unita || '').toLowerCase();
-  if (unitLower === 'fl' || unitLower === 'confez' || /gocce|gtt|sciropp|collir|oftalm|crema|pomata|unguento|\bgel\b|spray|inalat|respimat|aerosol|puff|clism/i.test(info)) return 1;
+  if (
+    unitLower === 'confez' ||
+    /gocce|gtt|sciropp|collir|oftalm|crema|pomata|unguento|\bgel\b|spray|inalat|respimat|aerosol|puff|clism|lattulosio|lattulac|portolac|duphalac|laevolac/i.test(info)
+  ) {
+    return 1;
+  }
+  const pSize = Number(med.pack_size || med.pezzi_confezione || 0);
+  if (pSize > 1) return pSize;
+  if (unitLower === 'fl') return 1;
   if (unitLower === 'penne' || /insulina|lantus|humalog|novorapid|tresiba|toujeo|abasaglar|fiasp|apidra|levemir|solostar/i.test(info)) return 5;
   if (/clexane|enoxaparina|seledie|fraxiparina/i.test(info)) return /6000|8000|10000/.test(info) ? 10 : 6;
   if (/dobetin|cianocobalamina/i.test(info) || unitLower === 'fiale' || /fial/i.test(info)) return 5;
+  if (/exelon|rivastigmin|deponit|epinitril|adesitrin|nitroglic/i.test(info)) return 30;
+  if (/butrans/i.test(info)) return 4;
   if (/fentanil|buprenorfina|transtec|matrifen|cerott/i.test(info) || unitLower === 'cer') return 5;
-  const pSize = Number(med.pack_size || med.pezzi_confezione || 0);
-  if (pSize > 1) return pSize;
   return 30;
 }
 
