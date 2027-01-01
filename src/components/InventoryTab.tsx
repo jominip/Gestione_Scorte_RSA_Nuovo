@@ -3292,7 +3292,11 @@ const handleMoveToNonInUso = async () => {
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setShowForm(false)}
+                  onClick={() => {
+                    setProntuarioQuery('');
+                    setProntuarioKeyForm('');
+                    setShowForm(false);
+                  }}
                   className="btn-secondary text-xs"
                 >
                   Annulla
