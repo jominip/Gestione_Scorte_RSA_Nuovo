@@ -15,6 +15,7 @@ export const MediciBaseTab: React.FC<MediciBaseTabProps> = ({ medications: medic
   const [medications, setMedications] = useState<Medication[]>(medicationsProp);
   const [giorni, setGiorni] = useState<number>(31); // 31 = 1 mese, 62 = 2 mesi
   const [bannerMsg, setBannerMsg] = useState<{ text: string; type: 'error' | 'success' } | null>(null);
+  const [verificaMedico, setVerificaMedico] = useState<any | null>(null);
 
   useEffect(() => {
     caricaDatiStato();
