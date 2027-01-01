@@ -3403,406 +3403,51 @@ const handleMoveToNonInUso = async () => {
                     <th className="no-print px-2 py-1.5 font-semibold text-slate-600 text-center w-20">Azioni</th>
                   </tr>
                 </thead>
-                <tbody>
-                  {filtered.map((med, index) => {
-                    const prevSection = index > 0 ? filtered[index - 1].section : null;
-                    const showHeader = totSortOrder === 'none' && med.section && med.section !== prevSection;
-
-                    const total = totalQty(med);
-                    const isLow = isBelowThreshold(med);
-                    const ordInfo = category === 'farmaco' ? ordiniDaGiacenza.byId[med.id] : undefined;
-                    const deficit = getOrderDeficit(med);
-                    const totDaOrdinare = category === 'farmaco'
-                      ? (ordInfo ? ordInfo.totalToOrder : deficit.total)
-                      : 0;
-                    const isNonInUsoZero = Boolean(ordInfo?.isNonInUso);
-                    const inArrivoTot = med.is_ordered
-                      ? (Number(med.ordered_acc) || 0) + (Number(med.ordered_non_acc) || 0)
-                      : 0;
-                    const isConfirming = deleteId === med.id;
-                    const isChecked = selectedIds.includes(med.id);
-                    const change = lastChanges[med.id];
-
-                    const colSpanCount = category === 'presidio' ? 12 : 13;
+<tbody>
+                  {visibleRows.map((med, index) => {
+                    const prevSection = index > 0 ? visibleRows[index - 1].section : null;
+                    const showHeader = totSortOrder === 'none' && Boolean(med.section) && med.section !== prevSection;
+                    const displaySectionLabel = showHeader
+                      ? (category === 'presidio' ? displayName(med.section) : med.section)
+                      : '';
+                    const isRenamingSection = showHeader && category === 'presidio' && renameKey === med.section;
 
                     return (
-                      <React.Fragment key={med.id}>
-                        {showHeader && (
-                          <tr className="bg-teal-700 text-white font-bold">
-                            <td colSpan={colSpanCount} className="px-3 py-1.5 text-xs tracking-wider">
-                              {category === 'presidio' && renameKey === med.section ? (
-  <span className="no-print flex flex-wrap items-center gap-1.5">
-    <input
-      value={renameVal}
-      onChange={(e) => setRenameVal(e.target.value)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') saveRename();
-        if (e.key === 'Escape') setRenameKey(null);
-      }}
-      className="text-slate-800 text-xs rounded px-2 py-1 w-64 max-w-full"
-      autoFocus
-    />
-    <button onClick={saveRename} className="bg-white text-teal-800 px-2 py-0.5 rounded text-[11px] font-bold">
-      Salva
-    </button>
-    <button onClick={() => setRenameKey(null)} className="bg-teal-900 text-white px-2 py-0.5 rounded text-[11px]">
-      Annulla
-    </button>
-  </span>
-) : (
-  <span className="flex items-center gap-2">
-    {category === 'presidio' ? displayName(med.section) : med.section}
-    {category === 'presidio' && (
-      <button
-        onClick={() =>
-          handleProtectedAction(() => {
-            setRenameKey(med.section);
-            setRenameVal(displayName(med.section));
-            setSectionError('');
-          })
-        }
-        className="no-print p-0.5 rounded text-teal-100 hover:text-white hover:bg-teal-600"
-        title="Cambia nome categoria"
-      >
-        <Pencil className="h-3 w-3" />
-      </button>
-    )}
-  </span>
-)}
-                            </td>
-                          </tr>
-                        )}
-                        <tr
-                          className={`border-b border-slate-100 last:border-0 transition-colors relative ${
-                            isChecked ? 'bg-teal-50/60' : med.hidden ? 'bg-slate-200/70 text-slate-500' : (isLow || totDaOrdinare > 0) ? 'bg-amber-100' : 'hover:bg-slate-50/50'
-                          }`}
-                        >
-                          <td className="no-print w-8 px-1.5 py-1 text-center">
-                            <input
-                              type="checkbox"
-                              checked={isChecked}
-                              onChange={() => toggleSelectOne(med.id)}
-                              className="rounded border-slate-300 text-teal-600 focus:ring-teal-200 cursor-pointer"
-                            />
-                          </td>
-                          <td className="px-2 py-1 w-[170px] relative">
-                            <div className="flex items-center gap-1.5">
-                              <div className="flex-1 overflow-visible">
-                                <ProtectedEditableText
-                                  value={med.active_ingredient}
-                                  onSave={(v: string) => handleUpdateVirtualOrDb(med, { active_ingredient: v })}
-                                />
-                              </div>
-
-                              {category === 'farmaco' && (() => {
-                                const medLotti = lottiByMedId.get(med.id) || [];
-                                if (medLotti.length === 0) return null;
-                                const firstLotto = medLotti[0];
-                                const gg = giorniAllaScadenza(firstLotto.scadenza_iso);
-                                const urg = classificaUrgenza(firstLotto.scadenza_iso);
-                                const isPopoverOpen = activePopoverLottoId === med.id;
-
-                                const badgeStyle = urg === 'scaduto'
-                                  ? 'bg-rose-100 text-rose-800 border-rose-300'
-                                  : urg === 'entro_30_giorni'
-                                  ? 'bg-orange-100 text-orange-800 border-orange-300'
-                                  : urg === 'entro_60_giorni'
-                                  ? 'bg-amber-100 text-amber-800 border-amber-300'
-                                  : 'bg-emerald-50 text-emerald-700 border-emerald-200';
-
-                                const label = urg === 'scaduto'
-                                  ? 'SCADUTO'
-                                  : urg === 'entro_30_giorni'
-                                  ? `${gg} gg`
-                                  : formatScadenzaItaliana(firstLotto.scadenza_iso, firstLotto.scadenza_label);
-
-                                return (
-                                  <div className="relative inline-block no-print">
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setActivePopoverLottoId(isPopoverOpen ? null : med.id);
-                                      }}
-                                      className={`px-1.5 py-0.5 rounded text-[9px] font-bold border whitespace-nowrap cursor-pointer transition-colors ${badgeStyle}`}
-                                      title={`Lotto: ${firstLotto.lotto || '—'} (Piano ${firstLotto.piano}) - Clicca per dettaglio`}
-                                    >
-                                      {label}
-                                    </button>
-
-                                    {isPopoverOpen && (
-                                      <div
-                                        className="absolute left-0 top-full mt-1 z-50 bg-white border border-slate-300 rounded-xl shadow-2xl p-2.5 min-w-[250px] text-left text-slate-800 text-[11px] animate-in fade-in zoom-in-95"
-                                        onClick={(e) => e.stopPropagation()}
-                                      >
-                                        <div className="flex items-center justify-between border-b pb-1.5 mb-1.5">
-                                          <span className="font-bold text-slate-900">Lotti Attivi ({medLotti.length})</span>
-                                          <button
-                                            type="button"
-                                            onClick={() => setActivePopoverLottoId(null)}
-                                            className="text-slate-400 hover:text-slate-600 p-0.5"
-                                          >
-                                            <X className="h-3 w-3" />
-                                          </button>
-                                        </div>
-                                        <div className="max-h-40 overflow-y-auto space-y-1">
-                                          {medLotti.map((lot) => {
-                                            const gL = giorniAllaScadenza(lot.scadenza_iso);
-                                            const uL = classificaUrgenza(lot.scadenza_iso);
-                                            return (
-                                              <div key={lot.id} className="flex items-center justify-between gap-2 p-1 rounded bg-slate-50 border border-slate-100">
-                                                <div>
-                                                  <span className="font-bold text-teal-800">Piano {lot.piano}: </span>
-                                                  <span className="font-mono">{lot.lotto || '—'}</span>
-                                                  <div className="text-[10px] text-slate-500">
-                                                    Scad: {formatScadenzaItaliana(lot.scadenza_iso, lot.scadenza_label)}
-                                                  </div>
-                                                </div>
-                                                <div className="text-right">
-                                                  <span className="font-bold">{lot.quantita} sc</span>
-                                                  <div className={`text-[9px] font-bold ${
-                                                    uL === 'scaduto' ? 'text-rose-600' : uL === 'entro_30_giorni' ? 'text-orange-600' : 'text-slate-400'
-                                                  }`}>
-                                                    {uL === 'scaduto' ? 'Scaduto' : `${gL} gg`}
-                                                  </div>
-                                                </div>
-                                              </div>
-                                            );
-                                          })}
-                                        </div>
-                                        <div className="pt-1.5 mt-1 border-t text-right">
-                                          <button
-                                            type="button"
-                                            onClick={() => {
-                                              setActivePopoverLottoId(null);
-                                              setShowScadenzeTab(true);
-                                            }}
-                                            className="text-[10px] text-teal-700 font-bold hover:underline"
-                                          >
-                                            Apri registro completo →
-                                          </button>
-                                        </div>
-                                      </div>
-                                    )}
-                                  </div>
-                                );
-                              })()}
-
-                              <button
-                                type="button"
-                                onClick={() => handleToggleRowOrder(med)}
-                                className={`no-print p-0.5 rounded transition-colors whitespace-nowrap ${
-                                  med.is_ordered
-                                    ? 'bg-sky-100 text-sky-800 border border-sky-300 font-bold px-1 text-[9px] flex items-center gap-0.5'
-                                    : isNonInUsoZero
-                                    ? 'text-slate-200 cursor-not-allowed'
-                                    : totDaOrdinare > 0
-                                    ? 'bg-amber-200 text-amber-950 border border-amber-400 font-extrabold px-1 text-[9px] flex items-center gap-0.5 hover:bg-sky-100 hover:text-sky-900'
-                                    : 'text-slate-300 hover:text-sky-600 hover:bg-sky-50'
-                                }`}
-                                title={
-                                  med.is_ordered
-                                    ? `In Ordine${inArrivoTot > 0 ? ` (${inArrivoTot} sc)` : ''} — clicca per togliere`
-                                    : isNonInUsoZero
-                                    ? '0 ospiti attivi: non ordinare (sposta in Non in uso)'
-                                    : totDaOrdinare > 0
-                                    ? `Da ordinare: +${totDaOrdinare} sc in base alla giacenza — clicca per segnare IN ORDINE`
-                                    : 'Segna come IN ORDINE'
-                                }
-                              >
-                                <ShoppingCart className="h-3 w-3" />
-                                {med.is_ordered && (
-                                  <span>In Ordine{inArrivoTot > 0 ? ` (${inArrivoTot})` : ''}</span>
-                                )}
-                                {!med.is_ordered && !isNonInUsoZero && totDaOrdinare > 0 && (
-                                  <span>+{totDaOrdinare}</span>
-                                )}
-                              </button>
-
-                              {med.hidden && (
-                                <span className="bg-slate-400 text-white text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider whitespace-nowrap shadow-sm">
-                                  Archiviato
-                                </span>
-                              )}
-                            </div>
-                          </td>
-
-                          {category === 'farmaco' ? (
-                            <>
-                              <td className="px-2 py-1 w-[75px]">
-                                <EditableText value={med.dosage} onSave={(v: string) => handleUpdateVirtualOrDb(med, { dosage: v })} />
-                              </td>
-                              <td className="px-2 py-1 w-[105px]">
-                                <EditableType value={med.item_type} onSave={(v: string) => handleUpdateVirtualOrDb(med, { item_type: v })} />
-                              </td>
-                            </>
-                          ) : (
-                            <td className="px-2 py-1 text-center w-[90px]">
-                              <EditableQty value={med.pack_size || 1} onSave={(v: number) => handleUpdateVirtualOrDb(med, { pack_size: v })} />
-                            </td>
-                          )}
-
-                          <td className="px-2 py-1 w-[110px]">
-                            <EditableText value={med.commercial_name} onSave={(v: string) => handleUpdateVirtualOrDb(med, { commercial_name: v })} />
-                          </td>
-
-                          {category === 'presidio' && (
-                            <td className={`px-2 py-1 w-10 ${floorFilter === 'mc' ? 'bg-amber-50 font-bold' : 'bg-slate-50/50'}`}>
-                              <EditableQty value={med.qty_mc || 0} onSave={(v: number) => handleUpdateVirtualOrDb(med, { qty_mc: v })} />
-                            </td>
-                          )}
-
-                          <td className={`px-2 py-1 w-10 ${floorFilter === 'pt' ? 'bg-teal-50/60 font-bold' : ''}`}>
-                            <EditableQty value={med.qty_pt || 0} onSave={(v: number) => handleUpdateVirtualOrDb(med, { qty_pt: v })} />
-                          </td>
-                          <td className={`px-2 py-1 w-10 ${floorFilter === '1' ? 'bg-teal-50/60 font-bold' : ''}`}>
-                            <EditableQty value={med.qty_1 || 0} onSave={(v: number) => handleUpdateVirtualOrDb(med, { qty_1: v })} />
-                          </td>
-                          <td className={`px-2 py-1 w-10 ${floorFilter === '2' ? 'bg-teal-50/60 font-bold' : ''}`}>
-                            <EditableQty value={med.qty_2 || 0} onSave={(v: number) => handleUpdateVirtualOrDb(med, { qty_2: v })} />
-                          </td>
-                          <td className={`px-2 py-1 w-10 ${floorFilter === '3' ? 'bg-teal-50/60 font-bold' : ''}`}>
-                            <EditableQty value={med.qty_3 || 0} onSave={(v: number) => handleUpdateVirtualOrDb(med, { qty_3: v })} />
-                          </td>
-                          <td className={`px-2 py-1 w-10 ${floorFilter === 'pl' ? 'bg-teal-50/60 font-bold' : ''}`}>
-                            <EditableQty value={med.qty_pl || 0} onSave={(v: number) => handleUpdateVirtualOrDb(med, { qty_pl: v })} />
-                          </td>
-                          <td className="px-2 py-1 text-center w-12 font-bold tabular-nums">
-                            <span className={`px-1.5 py-0.5 rounded ${isLow ? 'bg-amber-200 text-amber-900 font-extrabold' : 'text-slate-700'}`}>
-                              {total}
-                            </span>
-                          </td>
-                          <td className="no-print px-2 py-1 text-center w-[110px] text-[10px] text-slate-600 whitespace-nowrap">
-                            <div className="flex flex-col items-center justify-center gap-0.5">
-                              <span>{formatDateTime(med.updated_at)}</span>
-                              {change && (
-                                <span
-                                  className={`inline-flex items-center gap-0.5 px-1 py-0.2 rounded font-extrabold text-[9px] ${
-                                    change.type === 'carico'
-                                      ? 'bg-emerald-100 text-emerald-800'
-                                      : 'bg-rose-100 text-rose-800'
-                                  }`}
-                                >
-                                  {change.type === 'carico' ? (
-                                    <>
-                                      <ArrowUpRight className="h-3 w-3" /> +{change.diff}
-                                    </>
-                                  ) : (
-                                    <>
-                                      <ArrowDownRight className="h-3 w-3" /> {change.diff}
-                                    </>
-                                  )}
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="no-print px-2 py-1 text-center w-20 whitespace-nowrap">
-                                                        <div className="flex items-center justify-center gap-1">
-                              {category === 'presidio' && (
-                                <>
-                                  <button
-                                    onClick={() => setSectionEditId(sectionEditId === med.id ? null : med.id)}
-                                    className="p-1 rounded text-slate-400 hover:text-teal-600 hover:bg-slate-200 transition-colors"
-                                    title="Cambia categoria"
-                                  >
-                                    <FolderInput className="h-3.5 w-3.5" />
-                                  </button>
-                                  {sectionEditId === med.id && (
-                                    <div className="absolute right-4 z-50 flex items-center gap-1 bg-white p-2 rounded border border-slate-300 shadow-lg">
-                                      <select
-                                        value={med.section || 'ALTRI PRESIDI'}
-                                        onChange={(e) => {
-                                          const newSection = e.target.value;
-                                          setSectionEditId(null);
-                                          handleProtectedAction(() => handleUpdateVirtualOrDb(med, { section: newSection }));
-                                        }}
-                                        className="text-xs border border-slate-300 rounded px-1 py-1 max-w-[220px]"
-                                      >
-                                        {allSectionKeys.map((s) => (
-  <option key={s} value={s}>{displayName(s)}</option>
-))}
-                                      </select>
-                                      <button
-                                        onClick={() => setSectionEditId(null)}
-                                        className="bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded text-[10px]"
-                                      >
-                                        Annulla
-                                      </button>
-                                    </div>
-                                  )}
-                                </>
-                              )}
-                                         {!med.isProntuarioVirtual && (
-                                <>
-                                  <button
-                                    onClick={() => openTransfer(med)}
-                                    className="p-1 rounded text-slate-400 hover:text-teal-600 hover:bg-slate-200 transition-colors"
-                                    title="Trasferisci tra piani"
-                                  >
-                                                                        <ArrowRightLeft className="h-3.5 w-3.5" />
-                                  </button>
-                                  {category === 'farmaco' && (
-                                    <button
-                                      onClick={() =>
-                                        handleProtectedAction(() => {
-                                                                                    setMoveError('');
-                                          const primoConScorte = FLOORS.find((f) => (med[f.key] || 0) > 0);
-                                          setMoveFrom(primoConScorte ? primoConScorte.key : 'qty_pt');
-                                          setMoveQty('1');
-                                          setMoveScad('');
-                                          setMoveNonInUso(med);
-                                        })
-                                      }
-                                      className="p-1 rounded text-slate-400 hover:text-amber-600 hover:bg-slate-200 transition-colors"
-                                      title="Sposta in Farmaci non in uso"
-                                    >
-                                      <FolderInput className="h-3.5 w-3.5" />
-                                    </button>
-                                  )}
-                                  <button
-                                    onClick={() => handleProtectedAction(() => handleUpdateVirtualOrDb(med, { hidden: !med.hidden }))}
-                                    className={`p-1 rounded transition-colors ${
-                                      med.hidden ? 'text-teal-700 bg-teal-50 hover:bg-teal-100 font-bold' : 'text-slate-400 hover:bg-slate-200'
-                                    }`}
-                                    title={med.hidden ? 'Riattiva' : 'Nascondi'}
-                                  >
-                                    {med.hidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-                                  </button>
-                                </>
-                              )}
-                              {isConfirming ? (
-                                <div className="absolute right-4 z-50 flex items-center gap-1 bg-red-50 p-1 rounded border border-red-200 shadow-lg">
-                                  <span className="text-[10px] text-red-700 font-bold">Eliminare?</span>
-                                  <button
-                                                                        onClick={() => handleProtectedAction(() => {
-                                      handleElimina(med);
-                                      setDeleteId(null);
-                                    })}
-                                    className="bg-red-600 text-white px-1.5 py-0.5 rounded text-[10px] font-bold"
-                                  >
-                                    Sì
-                                  </button>
-                                  <button
-                                    onClick={() => setDeleteId(null)}
-                                    className="bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded text-[10px]"
-                                  >
-                                    No
-                                  </button>
-                                </div>
-                              ) : (
-                                <button
-                                  onClick={() => handleProtectedAction(() => setDeleteId(med.id))}
-                                  className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
-                                  title="Elimina"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
-                              )}
-                              
-                            </div>
-                          </td>
-                        </tr>
-                      </React.Fragment>
+                      <InventoryRow
+                        key={med.id}
+                        med={med}
+                        category={category}
+                        floorFilter={floorFilter}
+                        showHeader={showHeader}
+                        displaySectionLabel={displaySectionLabel}
+                        isRenamingSection={isRenamingSection}
+                        renameVal={isRenamingSection ? renameVal : ''}
+                        isChecked={selectedIdSet.has(med.id)}
+                        isConfirming={deleteId === med.id}
+                        isPopoverOpen={activePopoverLottoId === med.id}
+                        isSectionEditOpen={sectionEditId === med.id}
+                        ordInfo={category === 'farmaco' ? ordiniDaGiacenza.byId[med.id] : undefined}
+                        medLotti={category === 'farmaco' ? lottiByMedId.get(med.id) : undefined}
+                        change={lastChanges[med.id]}
+                        sectionOptions={sectionOptions}
+                        onToggleSelect={onRowToggleSelect}
+                        onUpdateMed={onRowUpdateMed}
+                        onToggleRowOrder={onRowToggleOrder}
+                        onOpenTransfer={onRowOpenTransfer}
+                        onOpenMoveNonInUso={onRowOpenMoveNonInUso}
+                        onToggleHidden={onRowToggleHidden}
+                        onRequestDelete={onRowRequestDelete}
+                        onConfirmDelete={onRowConfirmDelete}
+                        onCancelDelete={onRowCancelDelete}
+                        onTogglePopoverLotto={onRowTogglePopoverLotto}
+                        onOpenScadenzeTab={onRowOpenScadenzeTab}
+                        onToggleSectionEdit={onRowToggleSectionEdit}
+                        onSelectSection={onRowSelectSection}
+                        onStartRenameSection={onRowStartRenameSection}
+                        onRenameValChange={onRowRenameValChange}
+                        onSaveRename={onRowSaveRename}
+                        onCancelRename={onRowCancelRename}
+                      />
                     );
                   })}
                 </tbody>
