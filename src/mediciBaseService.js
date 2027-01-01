@@ -843,12 +843,14 @@ farmaciMap.forEach((item) => {
         let giacenzaArmadio = 0;
         let riservaAcc = 0;
         let giacenzaLibera = 0;
+        let disponibileOspite = 0;
 
         if (matchArmadio) {
           giacenzaArmadio = getGiacenzaTotaleMed(matchArmadio.med);
           riservaAcc = Math.max(0, Number(matchArmadio.med?.targ_acc) || 0);
           giacenzaLibera = Math.max(0, giacenzaArmadio - riservaAcc);
           const disponibile = scorteResidueMap.get(matchArmadio.medKey) ?? 0;
+          disponibileOspite = disponibile;
           const coperte = Math.min(disponibile, scatoleLorde);
           scatole = Math.max(0, scatoleLorde - coperte);
           scorteResidueMap.set(matchArmadio.medKey, Math.max(0, disponibile - coperte));
@@ -862,6 +864,7 @@ farmaciMap.forEach((item) => {
           giacenzaArmadio,
           riservaAcc,
           giacenzaLibera,
+          disponibileOspite,
           packSize: item.packSize,
           fabbisognoCp
         });
