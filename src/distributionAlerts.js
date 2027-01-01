@@ -1095,7 +1095,8 @@ export function calcolaOrdiniDaGiacenza(medications = [], resData = null) {
   medications.forEach((med) => {
     if (!med || med.category !== 'farmaco' || med.hidden) return;
 
-    const g =
+const g =
+      (Number(med.qty_mc) || 0) +
       (Number(med.qty_pt) || 0) +
       (Number(med.qty_1) || 0) +
       (Number(med.qty_2) || 0) +
@@ -1121,7 +1122,8 @@ export function calcolaOrdiniDaGiacenza(medications = [], resData = null) {
         (nc && nc.length > 2 && ch.includes(nc)) ||
         (pa && pa.length > 2 && ch.includes(pa)) ||
         tokensNc.some((t) => t.length >= 4 && chLow.includes(t)) ||
-        tokensPa.some((t) => t.length >= 4 && chLow.includes(t));
+        tokensPa.some((t) => t.length >= 4 && chLow.includes(t)) ||
+        matchSinonimoAlert(med, chLow);
       if (!matchNome) return false;
       if (dosRegex) return dosRegex.test(normDosaggioConfronto(chLow));
       return true;
