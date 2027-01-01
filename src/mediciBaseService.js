@@ -155,11 +155,316 @@ function trovaOverridePack(overrides, nomeCompletoFarmaco, chiaveNorm) {
   return undefined;
 }
 
+// Dizionario clinico Principi Attivi <-> Nomi Commerciali più comuni in RSA
+const SINONIMI_FARMACI_RSA = [
+  ['furosemide', 'lasix'],
+  ['carvedilolo', 'dilatrend'],
+  ['bisoprololo', 'congescor', 'sequacor'],
+  ['nebivololo', 'lobivon'],
+  ['amlodipina', 'norvasc'],
+  ['ramipril', 'triatec'],
+  ['irbesartan', 'aprovel', 'karvea'],
+  ['valsartan', 'tareg'],
+  ['losartan', 'lortaan'],
+  ['olmesartan', 'olmetec', 'olprezide'],
+  ['telmisartan', 'micardis'],
+  ['enalapril', 'enapren'],
+  ['lisinopril', 'zestril'],
+  ['spironolattone', 'aldactone'],
+  ['potassio cloruro', 'kcl', 'kcl-retard', 'lentok'],
+  ['levetiracetam', 'keppra'],
+  ['lamotrigina', 'lamictal'],
+  ['topiramato', 'topamax'],
+  ['acido valproico', 'valproato', 'depakin'],
+  ['carbamazepina', 'tegretol'],
+  ['fenobarbital', 'gardenale', 'luminale'],
+  ['fenitoina', 'dintoina'],
+  ['pregabalin', 'lyrica'],
+  ['gabapentin', 'neurontin'],
+  ['pantoprazolo', 'pantorc', 'peptazol', 'pantopan'],
+  ['omeprazolo', 'omeprazen', 'losec', 'mepral'],
+  ['lansoprazolo', 'lansox'],
+  ['esomeprazolo', 'lucen', 'nexium'],
+  ['metformina', 'glucophage', 'metforal'],
+  ['acido acetilsalicilico', 'acetilsalicilico', 'cardioaspirin', 'ascriptin'],
+  ['clopidogrel', 'plavix'],
+  ['warfarin', 'coumadin'],
+  ['apixaban', 'eliquis'],
+  ['rivaroxaban', 'xarelto'],
+  ['dabigatran', 'pradaxa'],
+  ['edoxaban', 'lixiana'],
+  ['enoxaparina', 'clexane'],
+  ['colecalciferolo', 'vitamina d', 'dibase'],
+  ['cianocobalamina', 'dobetin'],
+  ['acido alendronico', 'alendronato', 'fosamax'],
+  ['bisacodile', 'dulcolax'],
+  ['macrogol', 'movicol', 'regolint', 'molaxole'],
+  ['lattulosio', 'lattulac', 'portolac', 'duphalac', 'laevolac'],
+  ['aloperidolo', 'haldol', 'serenase'],
+  ['lorazepam', 'tavor'],
+  ['alprazolam', 'xanax'],
+  ['delorazepam', 'en'],
+  ['lormetazepam', 'minias'],
+  ['bromazepam', 'lexotan'],
+  ['diazepam', 'valium'],
+  ['clonazepam', 'rivotril'],
+  ['zolpidem', 'stilnox'],
+  ['quetiapina', 'seroquel'],
+  ['olanzapina', 'zyprexa'],
+  ['risperidone', 'risperdal'],
+  ['promazina', 'talofen'],
+  ['trazodone', 'trittico'],
+  ['mirtazapina', 'remeron'],
+  ['sertralina', 'zoloft'],
+  ['escitalopram', 'cipralex', 'entact'],
+  ['citalopram', 'elopram', 'seropram'],
+  ['paroxetina', 'sereupin', 'daparox', 'eutimil'],
+  ['fluoxetina', 'prozac'],
+  ['duloxetina', 'cymbalta'],
+  ['venlafaxina', 'efexor', 'faxine'],
+  ['levodopa', 'madopar', 'sinemet'],
+  ['memantina', 'ebixa'],
+  ['donepezil', 'aricept'],
+  ['rivastigmina', 'exelon'],
+  ['biperidene', 'akineton'],
+  ['paracetamolo', 'tachipirina'],
+  ['atorvastatina', 'torvast', 'totalip'],
+  ['rosuvastatina', 'crestor'],
+  ['simvastatina', 'sivastin', 'zocor'],
+  ['levotiroxina', 'eutirox', 'tirosint'],
+  ['allopurinolo', 'zyloric', 'allurit'],
+  ['tamsulosina', 'omnic', 'pradif'],
+  ['dutasteride', 'avodart'],
+  ['finasteride', 'proscar', 'finastid'],
+  ['amiodarone', 'cordarone'],
+  ['digossina', 'lanoxin', 'eudigox'],
+  ['flecainide', 'almarytm'],
+  ['metoclopramide', 'plasil'],
+  ['domperidone', 'peridon', 'motilium'],
+  ['loperamide', 'imodium'],
+  ['acido folico', 'folina', 'prefolic'],
+  ['acido ursodesossicolico', 'deursil'],
+  ['prednisone', 'deltacortene'],
+  ['metilprednisolone', 'urbason', 'medrol'],
+  ['betametasone', 'bentelan'],
+  ['desametasone', 'soldesam'],
+];
+
+function escapeRegexMatch(s) {
+  return String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function normalizzaDosaggioMatch(s) {
+  return String(s || '')
+    .toLowerCase()
+    .replace(/(\d)\.(\d{3})\b/g, '$1$2')
+    .replace(/,/g, '.')
+    .replace(/u\.?\s*i\.?/g, 'ui')
+    .replace(/(\d+(?:\.\d+)?)\s*(mg\/ml|mcg\/ml|ui\/ml|mg|mcg|ml|g|ui)\b/g, '$1$2')
+    .replace(/\s*\+\s*/g, '+')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function rilevaCategoriaFormaMatch(testo) {
+  const t = String(testo || '').toLowerCase();
+  if (!t) return '';
+  if (/\bgtt\b|gocce|\bmg\/ml\b|\bmcg\/ml\b/.test(t)) return 'GOCCE';
+  if (/\bcoll(?:\.|\b)|collir|oftalm/.test(t)) return 'COLLIRIO';
+  if (/cerott|\bcer\b|transderm|\btts\b/.test(t)) return 'CEROTTI';
+  if (/puff|spray|inalat|respimat|aerosol|\bneb\.?\b/.test(t)) return 'INALATORI';
+  if (/crema|pomata|\bpom\.?\b|unguento|\bung\.?\b|\bgel\b/.test(t)) return 'CREME';
+  if (/bust|sachet|polv/.test(t)) return 'BUSTINE';
+  if (/insulina|penn[ae]|solostar|flexpen|kwikpen|\bsir\b|siring/.test(t)) return 'INIETTABILI';
+  if (/\bf\b|fial[ae]|flac|fl\b|sciropp|\bsci\.?\b|\bsoluz|\bsol\.?\b|\bsosp/.test(t)) {
+    return /sciropp|\bsci\.?\b|\bsoluz|\bsol\.?\b|\bsosp/.test(t) ? 'LIQUIDI' : 'FL_FIALE';
+  }
+  if (/\bcp\b|\bcpr\b|\bcps\b|compres|capsul/.test(t)) return 'COMPRESSE';
+  return '';
+}
+
+function formeCompatibiliMatch(formaPresc, formaDb) {
+  if (!formaPresc || !formaDb) return true;
+  if (formaPresc === formaDb) return true;
+  if ((formaPresc === 'GOCCE' && formaDb === 'LIQUIDI') || (formaPresc === 'LIQUIDI' && formaDb === 'GOCCE')) return true;
+  if ((formaPresc === 'FL_FIALE' && formaDb === 'INIETTABILI') || (formaPresc === 'INIETTABILI' && formaDb === 'FL_FIALE')) return true;
+  if ((formaPresc === 'FL_FIALE' && formaDb === 'LIQUIDI') || (formaPresc === 'LIQUIDI' && formaDb === 'FL_FIALE')) return true;
+  return false;
+}
+
+function estraiTokenNomiMatch(raw) {
+  return String(raw || '')
+    .toLowerCase()
+    .split(/[\/(),+]/)
+    .map(t => t.trim())
+    .filter(t => t && t !== '—' && t.length >= 3);
+}
+
+function trovaFarmacoInArmadio(nomePrescrizione, medications) {
+  if (!Array.isArray(medications) || medications.length === 0) return null;
+  const prescClean = normalizzaDosaggioMatch(nomePrescrizione);
+  const prescLower = String(nomePrescrizione || '').toLowerCase();
+  const formaPresc = rilevaCategoriaFormaMatch(prescLower);
+  const prescHaUnita = /\d+(?:\.\d+)?(?:mg\/ml|mcg\/ml|ui\/ml|mg|mcg|ml|g|ui)\b/i.test(prescClean);
+  const prescHaNumeri = /\d/.test(prescClean);
+
+  const matchTokenNelTesto = (token, testo) => {
+    if (!token) return false;
+    if (token.length <= 3) {
+      return new RegExp(`(^|[^a-z0-9])${escapeRegexMatch(token)}(?![a-z0-9])`, 'i').test(testo);
+    }
+    return testo.includes(token);
+  };
+
+  // Espansione sinonimi per la prescrizione corrente
+  const sinonimiPresc = new Set();
+  for (const gruppo of SINONIMI_FARMACI_RSA) {
+    if (gruppo.some(term => matchTokenNelTesto(term, prescLower))) {
+      gruppo.forEach(term => sinonimiPresc.add(term));
+    }
+  }
+
+  const candidati = [];
+  medications.forEach((m, idx) => {
+    if (!m) return;
+    const paRaw = String(m.active_ingredient || m.principio_attivo || '');
+    const ncRaw = String(m.commercial_name || m.nome_commerciale || '');
+    const nomiPa = estraiTokenNomiMatch(paRaw);
+    const nomiNc = estraiTokenNomiMatch(ncRaw);
+    const tuttiNomiDb = [...nomiPa, ...nomiNc];
+    const testoDbNomi = `${paRaw} ${ncRaw}`.toLowerCase();
+
+    const matchDiretto = tuttiNomiDb.some(tok => matchTokenNelTesto(tok, prescLower));
+    const matchSinonimo = !matchDiretto && Array.from(sinonimiPresc).some(syn => matchTokenNelTesto(syn, testoDbNomi));
+    if (!matchDiretto && !matchSinonimo) return;
+
+    // Blocco rigido forma farmaceutica (es. Gocce != Compresse)
+    const formaDb = rilevaCategoriaFormaMatch(
+      `${m.type || m.tipo || m.form || m.forma || ''} ${paRaw} ${ncRaw}`
+    );
+    if (!formeCompatibiliMatch(formaPresc, formaDb)) return;
+
+    // Blocco rigido dosaggio (es. 6,25 mg != 25 mg)
+    const dosRaw = String(m.dosage || m.dosaggio || '').trim();
+    const dosClean = normalizzaDosaggioMatch(dosRaw);
+    let score = matchDiretto ? 10 : 5;
+
+    if (dosClean && dosClean !== '—') {
+      const rxEsatto = new RegExp(`(^|[^0-9.])${escapeRegexMatch(dosClean)}(?![0-9/.,])`, 'i');
+      if (rxEsatto.test(prescClean)) {
+        score += 20;
+      } else {
+        // Fallback solo se la prescrizione ha omesso l'unità (es. "LASIX 25 CP")
+        const mNumDos = /^(\d+(?:\.\d+)?)/.exec(dosClean);
+        if (!prescHaUnita && prescHaNumeri && mNumDos) {
+          const rxNum = new RegExp(`(^|[^0-9.])${escapeRegexMatch(mNumDos[1])}(?![0-9/.,])`, 'i');
+          if (!rxNum.test(prescClean)) return;
+          score += 10;
+        } else {
+          return;
+        }
+      }
+    } else if (prescHaNumeri) {
+      // Se in DB manca il dosaggio ma ci sono più dosaggi dello stesso PA, penalizziamo
+      score += 1;
+    }
+
+    if (formaPresc && formaDb && formaPresc === formaDb) score += 5;
+
+    const medKey = m.id !== undefined && m.id !== null ? String(m.id) : `idx_${idx}`;
+    candidati.push({ med: m, medKey, score });
+  });
+
+  if (candidati.length === 0) return null;
+  candidati.sort((a, b) => b.score - a.score);
+  return { med: candidati[0].med, medKey: candidati[0].medKey };
+}
+
+function getGiacenzaTotaleMed(m) {
+  if (!m) return 0;
+  if (typeof m.tot === 'number' && isFinite(m.tot)) return Math.max(0, m.tot);
+  return Math.max(
+    0,
+    Number(m.qty_pt || 0) +
+      Number(m.qty_1 || 0) +
+      Number(m.qty_2 || 0) +
+      Number(m.qty_3 || 0) +
+      Number(m.qty_pl || 0)
+  );
+}
+
+// Estrae i giorni della settimana (0=Dom..6=Sab) da testo o note tra parentesi "(...)"
+function estraiGiorniSettimanaDaTesto(testo) {
+  const t = String(testo || '').toLowerCase();
+  const giorni = new Set();
+  const mappaCompleti = [
+    [1, /\bluned[iì]\b/i],
+    [2, /\bmarted[iì]\b/i],
+    [3, /\bmercoled[iì]\b/i],
+    [4, /\bgioved[iì]\b/i],
+    [5, /\bvenerd[iì]\b/i],
+    [6, /\bsabato\b/i],
+    [0, /\bdomenica\b/i],
+  ];
+  mappaCompleti.forEach(([idx, rx]) => {
+    if (rx.test(t)) giorni.add(idx);
+  });
+
+  // Abbreviazioni sicure (lun, mar, mer, gio, ven, sab, dom) solo dentro (...) o dopo ogni/il/dal/al/e
+  const mappaAbbrev = [
+    [1, /\blun\.?\b/i],
+    [2, /\bmar\.?\b/i],
+    [3, /\bmer\.?\b/i],
+    [4, /\bgio\.?\b/i],
+    [5, /\bven\.?\b/i],
+    [6, /\bsab\.?\b/i],
+    [0, /\bdom\.?\b/i],
+  ];
+  const parentesiMatches = t.match(/\(([^)]+)\)/g) || [];
+  parentesiMatches.forEach(blocco => {
+    mappaAbbrev.forEach(([idx, rx]) => {
+      if (rx.test(blocco)) giorni.add(idx);
+    });
+  });
+  mappaAbbrev.forEach(([idx, rx]) => {
+    const rxContesto = new RegExp(`\\b(?:ogni|il|di|e|dal|al)\\s+${rx.source.replace(/^\\b/, '')}`, 'i');
+    if (rxContesto.test(t)) giorni.add(idx);
+  });
+
+  return giorni;
+}
+
+// Conta le occorrenze reali nel calendario per i prossimi `giorniPeriodo` giorni (es. 4 o 5 al mese)
+function contaGiorniSettimanaNelPeriodo(targetDayIndices, giorniPeriodo) {
+  if (!targetDayIndices || targetDayIndices.size === 0) return 0;
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  let count = 0;
+  for (let i = 0; i < giorniPeriodo; i++) {
+    const d = new Date(start);
+    d.setDate(start.getDate() + i);
+    if (targetDayIndices.has(d.getDay())) {
+      count++;
+    }
+  }
+  return count;
+}
+
 /**
  * Estrae i pazienti Non Acc raggruppati per Medico di Base leggendo in modo compatibile da Schede RSA.
  */
-export function estraiPazientiNonAccPerMedici(statoJson, giorniPeriodo = 31) {
+export function estraiPazientiNonAccPerMedici(statoJson, giorniPeriodo = 31, medications = []) {
   if (!statoJson) return { medici: {}, totalePazienti: 0 };
+
+  // Pool scorte reali di struttura (TOT = PT + 1 + 2 + 3 + PL)
+  const scorteResidueMap = new Map();
+  if (Array.isArray(medications)) {
+    medications.forEach((m, idx) => {
+      if (!m) return;
+      const medKey = m.id !== undefined && m.id !== null ? String(m.id) : `idx_${idx}`;
+      scorteResidueMap.set(medKey, getGiacenzaTotaleMed(m));
+    });
+  }
 
   const pianiNomi = ['Terra', '1° Piano', '2° Piano', '3° Piano'];
   const listaDati = statoJson.liste?.listaDati || statoJson.manuali?.listaDati || {};
