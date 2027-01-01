@@ -345,9 +345,15 @@ function trovaFarmacoInArmadio(nomePrescrizione, medications) {
     return testo.includes(token);
   };
 
-  // Espansione sinonimi per la prescrizione corrente
+  // Espansione sinonimi unificati dal Prontuario (con isolamento combinati vs monocomponenti)
+  const prescCombinata = testoSembraCombinato(prescLower);
+  const gruppiSinonimi = getGruppiSinonimiUnificati(SINONIMI_FARMACI_RSA);
   const sinonimiPresc = new Set();
-  for (const gruppo of SINONIMI_FARMACI_RSA) {
+  for (const gruppo of gruppiSinonimi) {
+    const gruppoCombinato = gruppo.some(
+      (term) => term.includes('+') || testoSembraCombinato(term)
+    );
+    if (prescCombinata && !gruppoCombinato) continue;
     if (gruppo.some(term => matchTokenNelTesto(term, prescLower))) {
       gruppo.forEach(term => sinonimiPresc.add(term));
     }
@@ -358,6 +364,15 @@ function trovaFarmacoInArmadio(nomePrescrizione, medications) {
     if (!m || m.category === 'presidio') return;
     const paRaw = String(m.active_ingredient || m.principio_attivo || '');
     const ncRaw = String(m.commercial_name || m.nome_commerciale || '');
+    if (prescCombinata) {
+      const paIsCombinato = paRaw.includes('+') || testoSembraCombinato(paRaw);
+      const ncIsCombinato = testoSembraCombinato(ncRaw);
+      const testoDbPre = `${paRaw} ${ncRaw}`.toLowerCase();
+      const dbHaSinonimoCombinato = Array.from(sinonimiPresc).some((syn) =>
+        matchTokenNelTesto(syn, testoDbPre)
+      );
+      if (!paIsCombinato && !ncIsCombinato && !dbHaSinonimoCombinato) return;
+    }
     const nomiPa = estraiTokenNomiMatch(paRaw);
     const nomiNc = estraiTokenNomiMatch(ncRaw);
     const tuttiNomiDb = [...nomiPa, ...nomiNc];
