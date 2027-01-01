@@ -604,15 +604,21 @@ const farmaciOspite = [];
 
       // 5. Cerotti transdermici
       if (/cerott|cer\b|transderm|fentanil|fentanyl|buprenorfina|transtec|matrifen|durogesic|catapresan|nitroglic|epinitril|deponit|adesitrin|minitran|exelon|rivastigmin|butrans/i.test(lower)) {
-        const pack = overridePack || getPackSizeLocale(nomeCompletoFarmaco);
-        // Cerotti settimanali: riconosce la parola "settiman", i singoli giorni (es. GIOVEDI, LUNEDI) e Catapresan/Butrans
+        const pack = overridePack || (numPezziDb > 1 ? numPezziDb : getPackSizeLocale(nomeCompletoFarmaco));
+        const giorniSettCer = estraiGiorniSettimanaDaTesto(testoFreq);
+        if (giorniSettCer.size > 0) {
+          const occ = contaGiorniSettimanaNelPeriodo(giorniSettCer, giorniPeriodo);
+          return { modo: 'unita', fabbisogno: occ, packSize: pack };
+        }
+        // Cerotti settimanali: riconosce la parola "settiman" e Catapresan/Butrans
         const isSettimanaleCerotto =
-          /settiman|ogni\s*7|1\s*v.*sett|luned|marted|mercoled|gioved|venerd|sabato|domenica/i.test(lower) ||
+          /settiman|ogni\s*7|1\s*v.*sett/i.test(testoFreq) ||
           fr === 's1' ||
           /catapresan|butrans/i.test(lower);
 
         if (isSettimanaleCerotto) {
-          return { modo: 'unita', fabbisogno: 4 * nMesi, packSize: pack };
+          const occ = contaGiorniSettimanaNelPeriodo(new Set([1]), giorniPeriodo);
+          return { modo: 'unita', fabbisogno: occ, packSize: pack };
         }
         // Cerotti a 72 ore: 10 cerotti al mese
         if (/72\s*h|3\s*giorn|ogni\s*3|ogni\s*72/i.test(lower) || fr === 'm10' || fr === 't3' || /transtec|durogesic|matrifen|fentanil|fentanyl/i.test(lower)) {
