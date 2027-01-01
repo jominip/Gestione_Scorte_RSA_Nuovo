@@ -8,6 +8,11 @@
 import { calcolaFabbisognoDaTerapie } from './calcScorte';
 import { formattaNomeStandard } from './medicationMapping';
 import { categoriaSpeciale, isTopico } from './lib/topici';
+import {
+  getGruppiSinonimiUnificati,
+  testoSembraCombinato,
+  trovaFormulazioneProntuario,
+} from './lib/prontuarioSync';
 
 const STORAGE_KEY_OVERRIDES = 'fabbisogno_manual_overrides_v1';
 
