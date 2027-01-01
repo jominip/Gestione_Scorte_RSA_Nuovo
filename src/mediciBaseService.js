@@ -327,7 +327,7 @@ function trovaFarmacoInArmadio(nomePrescrizione, medications) {
 
   const candidati = [];
   medications.forEach((m, idx) => {
-    if (!m) return;
+    if (!m || m.category === 'presidio') return;
     const paRaw = String(m.active_ingredient || m.principio_attivo || '');
     const ncRaw = String(m.commercial_name || m.nome_commerciale || '');
     const nomiPa = estraiTokenNomiMatch(paRaw);
@@ -341,7 +341,7 @@ function trovaFarmacoInArmadio(nomePrescrizione, medications) {
 
     // Blocco rigido forma farmaceutica (es. Gocce != Compresse)
     const formaDb = rilevaCategoriaFormaMatch(
-      `${m.type || m.tipo || m.form || m.forma || ''} ${paRaw} ${ncRaw}`
+      `${m.item_type || m.type || m.tipo || m.form || m.forma || ''} ${paRaw} ${ncRaw}`
     );
     if (!formeCompatibiliMatch(formaPresc, formaDb)) return;
 
