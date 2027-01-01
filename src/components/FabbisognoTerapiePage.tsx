@@ -4,6 +4,7 @@ import { calcolaFabbisognoDaTerapie } from '../calcScorte';
 import { estraiPazientiNonAccPerMedici } from '../mediciBaseService';
 import { esportaExcelMedico } from '../lib/mediciBaseExcel';
 import { isTerapiaScaduta } from '../distributionAlerts';
+import { supabase } from '../lib/supabase';
 import { 
   ArrowLeft, 
   RefreshCw, 
