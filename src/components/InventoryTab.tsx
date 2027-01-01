@@ -3063,15 +3063,19 @@ const handleMoveToNonInUso = async () => {
         )}
       </div>
 
-      {showForm && (
+{showForm && (
         <div className="no-print fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4 animate-in fade-in zoom-in-95">
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 space-y-4 animate-in fade-in zoom-in-95">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900">
                 Aggiungi {category === 'farmaco' ? 'Nuovo Farmaco' : 'Nuovo Presidio'}
               </h3>
               <button
-                onClick={() => setShowForm(false)}
+                onClick={() => {
+                  setProntuarioQuery('');
+                  setProntuarioKeyForm('');
+                  setShowForm(false);
+                }}
                 className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100"
               >
                 <X className="h-5 w-5" />
@@ -3079,6 +3083,111 @@ const handleMoveToNonInUso = async () => {
             </div>
 
             <form onSubmit={handleAddSubmit} className="space-y-3">
+              {category === 'farmaco' && (
+                <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-[11px] font-bold text-teal-900">
+                      Scegli dal Prontuario Unico (3+ lettere)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => void syncProntuarioDaCloud({ force: true })}
+                      className="text-[10px] font-semibold text-teal-700 hover:underline whitespace-nowrap"
+                    >
+                      {prontuarioSnapshot.caricamentoInCorso
+                        ? 'Sync...'
+                        : `${prontuarioSnapshot.schede.length} PA · ${prontuarioSnapshot.fonte}`}
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-teal-500" />
+                    <input
+                      type="text"
+                      value={prontuarioQuery}
+                      onChange={(e) => setProntuarioQuery(e.target.value)}
+                      className="input pl-8 pr-7 py-1.5 text-xs bg-white"
+                      placeholder="Es. olprezide, olmesartan, tachipirina..."
+                    />
+                    {prontuarioQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setProntuarioQuery('')}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  {prontuarioKeyForm && (
+                    <div className="flex items-center justify-between gap-2 rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-1 text-[11px] text-emerald-800">
+                      <span className="font-semibold truncate">
+                        Collegato: {prontuarioKeyForm}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setProntuarioKeyForm('')}
+                        className="text-emerald-700 hover:text-emerald-900 shrink-0"
+                        title="Scollega dal Prontuario"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
+
+                  {prontuarioQuery.trim().length >= 3 && (
+                    <div className="max-h-44 overflow-y-auto space-y-1.5 pr-1">
+                      {risultatiProntuarioForm.length === 0 ? (
+                        <p className="text-[11px] text-slate-500 px-1 py-1">
+                          Nessuna voce trovata nel Prontuario Unico.
+                        </p>
+                      ) : (
+                        risultatiProntuarioForm.map((voce) => (
+                          <div
+                            key={voce.schedaId}
+                            className="rounded-lg bg-white border border-slate-200 p-2 space-y-1"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-bold text-slate-800 truncate">
+                                {voce.principioAttivo}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => applicaVoceProntuarioForm(voce)}
+                                className="text-[10px] font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded px-1.5 py-0.5 whitespace-nowrap shrink-0"
+                              >
+                                Solo PA
+                              </button>
+                            </div>
+                            {voce.formulazioni.length > 0 && (
+                              <div className="flex flex-wrap gap-1">
+                                {voce.formulazioni.map((f) => (
+                                  <button
+                                    key={f.id}
+                                    type="button"
+                                    onClick={() => applicaVoceProntuarioForm(voce, f)}
+                                    className="text-[10px] font-semibold bg-slate-50 hover:bg-teal-100 text-slate-700 hover:text-teal-900 border border-slate-200 hover:border-teal-300 rounded px-1.5 py-0.5 text-left"
+                                  >
+                                    {[
+                                      f.nomeCommerciale || '—',
+                                      f.dosaggio,
+                                      f.tipo,
+                                      f.packSize ? `${f.packSize} pz` : '',
+                                    ]
+                                      .filter(Boolean)
+                                      .join(' · ')}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   {category === 'farmaco' ? 'Principio Attivo *' : 'Nome Presidio *'}
@@ -3095,15 +3204,27 @@ const handleMoveToNonInUso = async () => {
 
               {category === 'farmaco' ? (
                 <>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Dosaggio</label>
-                    <input
-                      type="text"
-                      value={dos}
-                      onChange={(e) => setDos(e.target.value)}
-                      className="input text-xs"
-                      placeholder="Es. 1000mg"
-                    />
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Dosaggio</label>
+                      <input
+                        type="text"
+                        value={dos}
+                        onChange={(e) => setDos(e.target.value)}
+                        className="input text-xs"
+                        placeholder="Es. 1000mg"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Pezzi per Scatola</label>
+                      <input
+                        type="number"
+                        min="1"
+                        value={packStr}
+                        onChange={(e) => setPackStr(e.target.value)}
+                        className="input text-xs"
+                      />
+                    </div>
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">Tipo / Forma</label>
