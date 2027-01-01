@@ -236,15 +236,50 @@ const SINONIMI_ALERT_RSA = [
   ['metilprednisolone', 'urbason', 'medrol'],
 ];
 
-function matchTokenSicuroAlert(tok, testo) {
-  if (!tok || !testo) return false;
-  if (tok.length <= 3) {
-    return new RegExp(`(^|[^a-z0-9])${escapeRx(tok)}(?![a-z0-9])`, 'i').test(testo);
-  }
-  return testo.includes(tok);
+const gruppiMetaCache = new WeakMap();
+const fabbisognoResCache = new WeakMap();
+const attiviResCache = new WeakMap();
+
+function getOggiKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 }
 
-function matchSinonimoAlert(med, chiaveLow) {
+function getGruppiSinonimoMeta() {
+  const gruppi = getGruppiSinonimiUnificati(SINONIMI_ALERT_RSA);
+  if (!Array.isArray(gruppi) || gruppi.length === 0) return [];
+  const cached = gruppiMetaCache.get(gruppi);
+  if (cached) return cached;
+
+  const meta = gruppi.map((gruppo) => {
+    const gruppoCombinato = gruppo.some(
+      (term) => term.includes('+') || testoSembraCombinato(term)
+    );
+    const terms = [];
+    for (const term of gruppo) {
+      if (!term) continue;
+      terms.push({
+        raw: term,
+        rx:
+          term.length <= 3
+            ? new RegExp(`(^|[^a-z0-9])${escapeRx(term)}(?![a-z0-9])`, 'i')
+            : null,
+      });
+    }
+    return { gruppoCombinato, terms };
+  });
+
+  gruppiMetaCache.set(gruppi, meta);
+  return meta;
+}
+
+function matchTermCompilato(termObj, testo) {
+  if (!testo) return false;
+  return termObj.rx ? termObj.rx.test(testo) : testo.includes(termObj.raw);
+}
+
+function preparaGruppiSinonimoPerMed(med, gruppiMeta) {
+  if (!gruppiMeta || gruppiMeta.length === 0) return [];
   const paRaw = String(med.active_ingredient || '');
   const ncRaw = String(med.commercial_name || '');
   const testoMed = `${paRaw} ${ncRaw}`.toLowerCase();
@@ -252,20 +287,78 @@ function matchSinonimoAlert(med, chiaveLow) {
     paRaw.includes('+') ||
     testoSembraCombinato(paRaw) ||
     testoSembraCombinato(ncRaw);
-  const chiaveCombinata =
-    chiaveLow.includes('+') || testoSembraCombinato(chiaveLow);
-  const gruppi = getGruppiSinonimiUnificati(SINONIMI_ALERT_RSA);
 
-  for (const gruppo of gruppi) {
-    const gruppoCombinato = gruppo.some(
-      (term) => term.includes('+') || testoSembraCombinato(term)
-    );
-    if ((medCombinato || chiaveCombinata) && !gruppoCombinato) continue;
-    const inMed = gruppo.some((term) => matchTokenSicuroAlert(term, testoMed));
-    if (!inMed) continue;
-    if (gruppo.some((term) => matchTokenSicuroAlert(term, chiaveLow))) return true;
+  const matched = [];
+  for (const g of gruppiMeta) {
+    if (medCombinato && !g.gruppoCombinato) continue;
+    if (g.terms.some((t) => matchTermCompilato(t, testoMed))) {
+      matched.push(g);
+    }
+  }
+  return matched;
+}
+
+function matchGruppiPrecalcolati(gruppiMed, chiaveLow, chiaveCombinata) {
+  if (!gruppiMed || gruppiMed.length === 0) return false;
+  for (const g of gruppiMed) {
+    if (chiaveCombinata && !g.gruppoCombinato) continue;
+    if (g.terms.some((t) => matchTermCompilato(t, chiaveLow))) return true;
   }
   return false;
+}
+
+function preparaVociFabbisognoMeta(fabbisogno) {
+  return Object.entries(fabbisogno).map(([chiave, val]) => {
+    const chUp = chiave.toUpperCase();
+    const chLow = chiave.toLowerCase();
+    return {
+      chiave,
+      val,
+      chUp,
+      chLow,
+      chDosNorm: normDosaggioConfronto(chLow),
+      chiaveCombinata: chLow.includes('+') || testoSembraCombinato(chLow),
+    };
+  });
+}
+
+function getFabbisognoCached(resData) {
+  const oggiKey = getOggiKey();
+  if (resData && typeof resData === 'object') {
+    const cached = fabbisognoResCache.get(resData);
+    if (cached && cached.dateKey === oggiKey) {
+      return cached.fabbisogno;
+    }
+  }
+  const terapieEstratte = estraiTerapieDaAppwrite(resData);
+  const fabbisogno = calcolaFabbisognoDaTerapie(terapieEstratte);
+  if (resData && typeof resData === 'object') {
+    fabbisognoResCache.set(resData, { dateKey: oggiKey, fabbisogno });
+  }
+  return fabbisogno;
+}
+
+function getFarmaciAttiviCached(resData) {
+  const oggiKey = getOggiKey();
+  if (resData && typeof resData === 'object') {
+    const cached = attiviResCache.get(resData);
+    if (cached && cached.dateKey === oggiKey) {
+      return cached.attivi;
+    }
+  }
+  const attivi = raccogliFarmaciAttiviTutti(resData);
+  if (resData && typeof resData === 'object') {
+    attiviResCache.set(resData, { dateKey: oggiKey, attivi });
+  }
+  return attivi;
+}
+
+function matchSinonimoAlert(med, chiaveLow) {
+  const gruppiMeta = getGruppiSinonimoMeta();
+  const gruppiMed = preparaGruppiSinonimoPerMed(med, gruppiMeta);
+  const chiaveCombinata =
+    chiaveLow.includes('+') || testoSembraCombinato(chiaveLow);
+  return matchGruppiPrecalcolati(gruppiMed, chiaveLow, chiaveCombinata);
 }
 
 function estraiGiorniSettimana31(testo) {
