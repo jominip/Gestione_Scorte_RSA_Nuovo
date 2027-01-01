@@ -106,8 +106,18 @@ export const MediciBaseTab: React.FC<MediciBaseTabProps> = ({ medications: medic
           <div className="text-center py-12 text-gray-500 font-medium">Caricamento dati in corso...</div>
         ) : (
           <div>
-            <div className="mb-4 text-sm font-semibold text-gray-700">
-              Totale ospiti Non Acc trovati: <span className="text-blue-600">{risultato.totalePazienti}</span> | Medici di riferimento: <span className="text-blue-600">{listaMedici.length}</span>
+            <div className="mb-4 text-sm font-semibold text-gray-700 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span>
+                Totale ospiti Non Acc trovati: <span className="text-blue-600">{risultato.totalePazienti}</span>
+              </span>
+              <span className="text-gray-300">|</span>
+              <span>
+                Medici di riferimento: <span className="text-blue-600">{listaMedici.length}</span>
+              </span>
+              <span className="text-gray-300">|</span>
+              <span className="text-emerald-700">
+                Giacenze Armadio collegate: <span className="font-bold">{medications.length}</span> farmaci
+              </span>
             </div>
 
             {listaMedici.length === 0 ? (
