@@ -671,24 +671,28 @@ const vociFabbisogno = Object.entries(fabbisogno);
 
     const tokensPa = estraiTokensNome(med.active_ingredient);
     const tokensNc = estraiTokensNome(ncRaw);
+    const medPaRaw = String(med.active_ingredient || '');
+    const medHaFormaCombinata =
+      medPaRaw.includes('+') ||
+      testoSembraCombinato(medPaRaw) ||
+      testoSembraCombinato(ncRaw);
 
-    if (!pa && !nc && tokensPa.length === 0 && tokensNc.length === 0) return;
-
-    // Cerca nel fabbisogno tutte le voci che corrispondono a questo farmaco + dosaggio esatto
     const corrispondenze = vociFabbisogno.filter(([chiave]) => {
       const ch = chiave.toUpperCase();
       const chLow = chiave.toLowerCase();
-
+      const chiaveCombinata = chLow.includes('+') || testoSembraCombinato(chLow);
+      const matchSinonimo = matchSinonimoAlert(med, chLow);
+      if (chiaveCombinata && !medHaFormaCombinata && !matchSinonimo) {
+        return false;
+      }
       const matchNome =
         (nc && nc.length > 2 && ch.includes(nc)) ||
         (pa && pa.length > 2 && ch.includes(pa)) ||
         tokensNc.some((t) => t.length >= 4 && chLow.includes(t)) ||
-        tokensPa.some((t) => t.length >= 4 && chLow.includes(t));
+        tokensPa.some((t) => t.length >= 4 && chLow.includes(t)) ||
+        matchSinonimo;
       if (!matchNome) return false;
-
-      if (dosRegex) {
-        return dosRegex.test(normDosaggioConfronto(chLow));
-      }
+      if (dosRegex) return dosRegex.test(normDosaggioConfronto(chLow));
       return true;
     });
 
