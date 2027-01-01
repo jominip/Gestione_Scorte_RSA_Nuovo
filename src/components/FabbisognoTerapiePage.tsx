@@ -394,12 +394,16 @@ if (fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome)) {
       return { quantita_31gg: 1, unita: 'pz' };
     }
 
-    // Calcolo giorni effettivi su base 31 utilizzando i campi reali di Schede RSA (terapieEngine.ts)
+    // Calcolo giorni effettivi su base 31 utilizzando i campi reali di Schede RSA e note (...)
     const calcolaGiorni31 = (): number => {
       // 1. Giorni della settimana (gs: 7 caratteri Lun..Dom, es. "1111100" = 5 gg/sett)
       if (typeof item.gs === 'string' && /^[01]{7}$/.test(item.gs)) {
-        const nGg = (item.gs.match(/1/g) || []).length;
-        return nGg > 0 ? Math.ceil((nGg * 31) / 7) : 0;
+        const mappaBitDay = [1, 2, 3, 4, 5, 6, 0];
+        const gSet = new Set<number>();
+        for (let i = 0; i < 7; i++) {
+          if (item.gs[i] === '1') gSet.add(mappaBitDay[i]);
+        }
+        return gSet.size > 0 ? contaGiorniSettimana31(gSet) : 0;
       }
       // 2. Ogni N giorni (ev: es. 2 alterni, 3 ogni 3gg, 7 ogni 7gg)
       if (typeof item.ev === 'number' && item.ev > 0) {
@@ -416,25 +420,43 @@ if (fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome)) {
       // 5. Sigle predefinite TER_FREQ
       if (fr === 'alt' || fr === 'g2') return Math.ceil(31 / 2); // 16
       if (fr === 'g3' || fr === 'h72') return Math.ceil(31 / 3); // 11
-      if (fr === 's1' || fr === 'g7') return Math.ceil(31 / 7); // 5
+      if (fr === 's1' || fr === 'g7') return contaGiorniSettimana31(new Set([1]));
       if (fr === 's2') return Math.ceil((2 * 31) / 7); // 9
       if (fr === 'm2') return 2;
 
-      // 6. Fallback da testo nel nome del farmaco
-      if (/gg\s*altern|giorni\s*altern|ogni\s*2\s*giorn/i.test(nome)) return Math.ceil(31 / 2);
-      if (/ogni\s*3\s*giorn|ogni\s*72\s*or/i.test(nome)) return Math.ceil(31 / 3);
-      if (/ogni\s*7\s*giorn/i.test(nome)) return Math.ceil(31 / 7);
-      if (/dal\s*lun(?:ed[iì])?\s*al\s*mar/i.test(nome)) return Math.ceil((2 * 31) / 7);
-      if (/dal\s*lun(?:ed[iì])?\s*al\s*mer/i.test(nome)) return Math.ceil((3 * 31) / 7);
-      if (/dal\s*lun(?:ed[iì])?\s*al\s*gio/i.test(nome)) return Math.ceil((4 * 31) / 7);
-      if (/dal\s*lun(?:ed[iì])?\s*al\s*ven/i.test(nome)) return Math.ceil((5 * 31) / 7);
-      if (/dal\s*lun(?:ed[iì])?\s*al\s*sab/i.test(nome)) return Math.ceil((6 * 31) / 7);
-      if (/dal\s*ven(?:erd[iì])?\s*al\s*dom/i.test(nome)) return Math.ceil((3 * 31) / 7);
+      // 6. Fallback da testo e parentesi (...)
+      if (/gg\s*altern|giorni\s*altern|1\s*giorno\s*s[iì]\s*e\s*1\s*no|ogni\s*2\s*giorn/i.test(testoFreq)) return Math.ceil(31 / 2);
+      if (/ogni\s*72\s*or/i.test(testoFreq)) return Math.ceil(31 / 3);
+      const mOgniNGg = /\bogni\s*(\d{1,2})\s*(?:gg|giorn[io]?)\b/i.exec(testoFreq);
+      if (mOgniNGg) {
+        const step = parseInt(mOgniNGg[1], 10);
+        if (step === 15) return 2;
+        if (step === 30 || step === 31) return 1;
+        if (step > 0) return Math.ceil(31 / step);
+      }
+      if (/quindic|ogni\s*2\s*sett/i.test(testoFreq)) return 2;
+      if (/ogni\s*mese|mensil|1\s*(?:v\.?|volta)\s*(?:al|\/)\s*mese/i.test(testoFreq)) return 1;
 
-      const mSett = /\b([1-7])\s*(?:gg|giorni|volte|v\.?)\s*(?:a(?:lla)?|\/|x)\s*sett/i.exec(nome);
-      if (mSett) return Math.ceil((parseInt(mSett[1], 10) * 31) / 7);
+      if (/dal\s*lun(?:ed[iì])?\s*al\s*mar/i.test(testoFreq)) return Math.ceil((2 * 31) / 7);
+      if (/dal\s*lun(?:ed[iì])?\s*al\s*mer/i.test(testoFreq)) return Math.ceil((3 * 31) / 7);
+      if (/dal\s*lun(?:ed[iì])?\s*al\s*gio/i.test(testoFreq)) return Math.ceil((4 * 31) / 7);
+      if (/dal\s*lun(?:ed[iì])?\s*al\s*ven/i.test(testoFreq)) return Math.ceil((5 * 31) / 7);
+      if (/dal\s*lun(?:ed[iì])?\s*al\s*sab/i.test(testoFreq)) return Math.ceil((6 * 31) / 7);
+      if (/dal\s*ven(?:erd[iì])?\s*al\s*dom/i.test(testoFreq)) return Math.ceil((3 * 31) / 7);
 
-      const mMese = /\b([1-9])\s*(?:volte|v\.?)\s*(?:al|\/|x)\s*mese/i.exec(nome);
+      if (giorniSettTesto.size > 0 && giorniSettTesto.size <= 6) {
+        return contaGiorniSettimana31(giorniSettTesto);
+      }
+
+      const mSett = /\b([1-7])\s*(?:gg|giorni|volte|v\.?)\s*(?:a(?:lla)?|\/|x)\s*sett/i.exec(testoFreq);
+      if (mSett) {
+        const nVolte = parseInt(mSett[1], 10);
+        if (nVolte === 1) return contaGiorniSettimana31(new Set([1]));
+        return Math.ceil((nVolte * 31) / 7);
+      }
+      if (/settimanal/i.test(testoFreq)) return contaGiorniSettimana31(new Set([1]));
+
+      const mMese = /\b([1-9])\s*(?:volte|v\.?)\s*(?:al|\/|x)\s*mese/i.exec(testoFreq);
       if (mMese) return parseInt(mMese[1], 10);
 
       return 31;
