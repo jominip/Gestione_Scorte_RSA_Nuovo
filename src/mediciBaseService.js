@@ -1,5 +1,10 @@
 // src/mediciBaseService.js
 import { isTerapiaScaduta } from './distributionAlerts';
+import {
+  getGruppiSinonimiUnificati,
+  testoSembraCombinato,
+  trovaFormulazioneProntuario,
+} from './lib/prontuarioSync';
 
 /**
  * Lettura override manuali salvati in localStorage (fabbisogno_manual_overrides_v1).
