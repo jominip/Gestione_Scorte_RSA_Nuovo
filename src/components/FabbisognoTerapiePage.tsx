@@ -39,6 +39,7 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
   const [liveMedications, setLiveMedications] = useState<any[]>(medications);
   const [mediciGiorni, setMediciGiorni] = useState<number>(31);
   const [mediciError, setMediciError] = useState<string | null>(null);
+  const [verificaMedico, setVerificaMedico] = useState<any | null>(null);
 
   useEffect(() => {
     if (Array.isArray(medications) && medications.length > 0) {
