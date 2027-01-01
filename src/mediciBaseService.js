@@ -267,7 +267,7 @@ function escapeRegexMatch(s) {
 function normalizzaDosaggioMatch(s) {
   return String(s || '')
     .toLowerCase()
-    .replace(/(\d)\.(\d{3})\b/g, '$1$2')
+    .replace(/(\d)\.(\d{3})(?!\d)/g, '$1$2')
     .replace(/,/g, '.')
     .replace(/u\.?\s*i\.?/g, 'ui')
     .replace(/(\d+(?:\.\d+)?)\s*(mg\/ml|mcg\/ml|ui\/ml|mg|mcg|ml|g|ui)\b/g, '$1$2')
