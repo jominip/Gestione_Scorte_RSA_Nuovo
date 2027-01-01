@@ -521,12 +521,20 @@ const farmaciOspite = [];
     const overrides = getStoredOverrides();
     const nMesi = Math.max(1, Math.round(giorniPeriodo / 31));
 
-    // Motore clinico centralizzato: calcola il fabbisogno grezzo per singola riga di somministrazione
+// Motore clinico centralizzato: calcola il fabbisogno grezzo per singola riga di somministrazione
     const calcolaFabbisognoRiga = (riga, nomeCompletoFarmaco, chiaveNorm) => {
       const lower = nomeCompletoFarmaco.toLowerCase();
+      const noteExtra = String(riga.note || riga.nt || riga.posologia || '').trim();
+      const testoFreq = `${lower} ${noteExtra.toLowerCase()}`.trim();
       const qBase = parseQuantitaDoseLocale(riga.q || riga.quantita);
       const qNum = estraiQuantitaReale(riga, nomeCompletoFarmaco, qBase);
       const fr = String(riga.fr || '').toLowerCase();
+
+      // Match con Armadio Farmacia (Supabase) per leggere pezzi/confezione reali
+      const matchArmadio = trovaFarmacoInArmadio(nomeCompletoFarmaco, medications);
+      const numPezziDb = matchArmadio?.med
+        ? Number(matchArmadio.med.pack_size || matchArmadio.med.pezzi_confezione || 0)
+        : 0;
 
       // Controllo se l'operatore ha impostato un override per questo farmaco
       const overridePack = trovaOverridePack(overrides, nomeCompletoFarmaco, chiaveNorm);
@@ -534,17 +542,19 @@ const farmaciOspite = [];
       // 1. Insuline e penne (accumula UI totali del periodo prima di convertire in penne/scatole)
       if (RX_INSULINA.test(lower)) {
         const uiGiorno = estraiUiInsulina(riga, nomeCompletoFarmaco, qBase);
-        const pack = overridePack || 5;
+        const pack = overridePack || (numPezziDb > 1 ? numPezziDb : 5);
         return { modo: 'insulina', fabbisogno: uiGiorno * giorniPeriodo, packSize: pack };
       }
 
-      // 1b. Terapie plurimensili / annuali (es. ENANTONE 1FL OGNI 3 MESI, ogni 4/6 mesi, trimestrale, ev >= 60)
+      // 1b. Terapie plurimensili / annuali (es. ENANTONE 1FL OGNI 3 MESI, ogni 2/4/6 mesi, trimestrale, ev >= 60)
       const isPluriMensile =
-        /ogni\s*(?:[2-9]|1[0-2])\s*mes[ei]|bimestr|trimestr|quadrimestr|semestr|annual|ogni\s*(?:60|90|120|180|365)\s*(?:gg|giorn)|1\s*(?:v\.?|volta)\s*(?:all['\s]*anno|\/anno)/i.test(lower) ||
+        /ogni\s*(?:[2-9]|1[0-2])\s*mes[ei]|bimestr|trimestr|quadrimestr|semestr|annual|ogni\s*(?:60|90|120|180|365)\s*(?:gg|giorn)|1\s*(?:v\.?|volta)\s*(?:all['\s]*anno|\/anno)/i.test(testoFreq) ||
         (typeof riga.ev === 'number' && riga.ev >= 60);
       if (isPluriMensile) {
         const isFialaOFlacone = /\d*\s*(?:fl|flac|fial|sir|siring)\b|fiale?|flacone?/i.test(lower);
-        const pack = isFialaOFlacone ? (overridePack || 1) : (overridePack || getPackSizeLocale(nomeCompletoFarmaco));
+        const pack = isFialaOFlacone
+          ? (overridePack || (numPezziDb > 1 ? numPezziDb : 1))
+          : (overridePack || (numPezziDb > 1 ? numPezziDb : getPackSizeLocale(nomeCompletoFarmaco)));
         return { modo: 'fisso', scatoleFisse: 1, fabbisogno: 1, packSize: pack };
       }
 
@@ -553,15 +563,26 @@ const farmaciOspite = [];
         if (/gtt|gocce/i.test(lower)) {
           return { modo: 'multidose', scatoleFisse: nMesi, fabbisogno: nMesi, packSize: 1 };
         }
-        const isSett = /settiman|1\s*v.*sett|ogni\s*7|luned|marted|mercoled|gioved|venerd|sabato|domenica/i.test(lower) || fr === 's1';
+        const packDibase = overridePack || (numPezziDb > 1 ? numPezziDb : 1);
+        const giorniSettDibase = estraiGiorniSettimanaDaTesto(testoFreq);
+        if (giorniSettDibase.size > 0) {
+          const occ = contaGiorniSettimanaNelPeriodo(giorniSettDibase, giorniPeriodo);
+          return { modo: 'unita', fabbisogno: occ, packSize: packDibase };
+        }
+        const isSett = /settiman|1\s*v.*sett|ogni\s*7/i.test(testoFreq) || fr === 's1';
         if (isSett) {
-          return { modo: 'unita', fabbisogno: 4 * nMesi, packSize: 1 };
+          const occ = contaGiorniSettimanaNelPeriodo(new Set([1]), giorniPeriodo);
+          return { modo: 'unita', fabbisogno: occ, packSize: packDibase };
         }
-        const isQuindic = /quindic|2\s*v.*mese|ogni\s*15/i.test(lower) || fr === 'm2';
+        const isQuindic = /quindic|2\s*v.*mese|ogni\s*15|ogni\s*2\s*sett/i.test(testoFreq) || fr === 'm2';
         if (isQuindic) {
-          return { modo: 'unita', fabbisogno: 2 * nMesi, packSize: 1 };
+          return { modo: 'unita', fabbisogno: 2 * nMesi, packSize: packDibase };
         }
-        return { modo: 'unita', fabbisogno: 1 * nMesi, packSize: 1 };
+        const mMeseDb = /\b([1-9])\s*(?:volte|v\.?)\s*(?:al|\/|x)\s*mese/i.exec(testoFreq);
+        if (mMeseDb) {
+          return { modo: 'unita', fabbisogno: parseInt(mMeseDb[1], 10) * nMesi, packSize: packDibase };
+        }
+        return { modo: 'unita', fabbisogno: 1 * nMesi, packSize: packDibase };
       }
 
       // 3. Dobetin / B12
