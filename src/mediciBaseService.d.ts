@@ -1,1 +1,1 @@
-export function estraiPazientiNonAccPerMedici(statoJson: any, giorniPeriodo?: number): any;
+export function estraiPazientiNonAccPerMedici(statoJson: any, giorniPeriodo?: number, medications?: any[]): any;
