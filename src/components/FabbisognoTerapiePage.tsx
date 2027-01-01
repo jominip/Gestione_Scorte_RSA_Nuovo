@@ -790,13 +790,24 @@ const isBandaEsclusa = (bItem: any) => {
             )}
 
             {(() => {
-              const resMedici = rawStato ? estraiPazientiNonAccPerMedici(rawStato, mediciGiorni) : { medici: {}, totalePazienti: 0 };
+              const medsAttive = liveMedications.length > 0 ? liveMedications : medications;
+              const resMedici = rawStato ? estraiPazientiNonAccPerMedici(rawStato, mediciGiorni, medsAttive) : { medici: {}, totalePazienti: 0 };
               const listaMedici = Object.values(resMedici.medici) as any[];
 
               return (
                 <div>
-                  <div className="text-xs font-bold text-slate-700 mb-4">
-                    Totale ospiti Non Acc trovati: <span className="text-teal-600">{resMedici.totalePazienti}</span> | Medici di riferimento: <span className="text-teal-600">{listaMedici.length}</span>
+                  <div className="text-xs font-bold text-slate-700 mb-4 flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span>
+                      Totale ospiti Non Acc trovati: <span className="text-teal-600">{resMedici.totalePazienti}</span>
+                    </span>
+                    <span className="text-slate-300">|</span>
+                    <span>
+                      Medici di riferimento: <span className="text-teal-600">{listaMedici.length}</span>
+                    </span>
+                    <span className="text-slate-300">|</span>
+                    <span className="text-emerald-700">
+                      Giacenze Armadio collegate: <span className="font-black">{medsAttive.length}</span> farmaci
+                    </span>
                   </div>
 
                   {listaMedici.length === 0 ? (
