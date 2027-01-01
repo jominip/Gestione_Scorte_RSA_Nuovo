@@ -604,13 +604,86 @@ export const syncProntuarioDaCloud = async (opzioni?: {
   return inFlightSync;
 };
 
+interface SchedaMetaProntuario {
+  scheda: SchedaProntuarioRsa;
+  isCombinata: boolean;
+  partiCombinate: TermineCompilatoProntuario[];
+  princTerm: TermineCompilatoProntuario | null;
+  aliasCompSet: Set<string>;
+  aliasTerms: TermineCompilatoProntuario[];
+}
+
+const FORMULAZIONE_CACHE_MAX = 2000;
+let indiceVersion = -1;
+let schedaByIdMap = new Map<string, SchedaProntuarioRsa>();
+let schedaByPaBaseCompMap = new Map<string, SchedaProntuarioRsa>();
+let schedeMetaList: SchedaMetaProntuario[] = [];
+const formulazioneCache = new Map<
+  string,
+  RisultatoFormulazioneProntuario | null
+>();
+
+const assicuraIndiciProntuario = (): void => {
+  assicuraInizializzazioneCache();
+  if (indiceVersion === cacheVersion) return;
+
+  const byId = new Map<string, SchedaProntuarioRsa>();
+  const byPaBase = new Map<string, SchedaProntuarioRsa>();
+  const metaList: SchedaMetaProntuario[] = [];
+
+  for (const scheda of statoSchede) {
+    if (!byId.has(scheda.id)) {
+      byId.set(scheda.id, scheda);
+    }
+
+    const princBase = scheda.principioAttivo.replace(/\([^)]*\)/g, '').trim();
+    const princBaseComp = compattaChiaveProntuario(princBase);
+    if (princBaseComp && !byPaBase.has(princBaseComp)) {
+      byPaBase.set(princBaseComp, scheda);
+    }
+
+    const isCombinata = scheda.principioAttivo.includes('+');
+    const partiCombinate = isCombinata
+      ? princBase
+          .split('+')
+          .map((p) => compilaTermineProntuario(p))
+          .filter((t): t is TermineCompilatoProntuario => t !== null)
+      : [];
+    const princTerm = isCombinata ? null : compilaTermineProntuario(princBase);
+
+    const aliasCompSet = new Set<string>();
+    const aliasTerms: TermineCompilatoProntuario[] = [];
+    for (const a of scheda.alias) {
+      const aComp = compattaChiaveProntuario(a);
+      if (aComp) aliasCompSet.add(aComp);
+      const t = compilaTermineProntuario(a);
+      if (t) aliasTerms.push(t);
+    }
+
+    metaList.push({
+      scheda,
+      isCombinata,
+      partiCombinate,
+      princTerm,
+      aliasCompSet,
+      aliasTerms,
+    });
+  }
+
+  schedaByIdMap = byId;
+  schedaByPaBaseCompMap = byPaBase;
+  schedeMetaList = metaList;
+  formulazioneCache.clear();
+  indiceVersion = cacheVersion;
+};
+
 export const getSchedaProntuarioById = (
   schedaId?: string | null
 ): SchedaProntuarioRsa | null => {
-  assicuraInizializzazioneCache();
+  assicuraIndiciProntuario();
   const id = String(schedaId || '').trim();
   if (!id || statoSchede.length === 0) return null;
-  return statoSchede.find((s) => s.id === id) || null;
+  return schedaByIdMap.get(id) || null;
 };
 
 // --- Ricerca per autocompletamento UI (min. 3 caratteri) ---
