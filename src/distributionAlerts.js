@@ -1203,10 +1203,10 @@ export function calcolaOrdiniDaGiacenza(medications = [], resData = null) {
     return { byId, list, totalToOrder: 0, urgentCount: 0, matchedCount: 0 };
   }
 
-  const { nomiFarmaciAttivi, ospitiAttiviLetti } = raccogliFarmaciAttiviTutti(resData);
-  const terapieEstratte = estraiTerapieDaAppwrite(resData);
-  const fabbisogno = calcolaFabbisognoDaTerapie(terapieEstratte);
-  const vociFabbisogno = Object.entries(fabbisogno);
+const { nomiFarmaciAttivi, ospitiAttiviLetti } = getFarmaciAttiviCached(resData);
+  const fabbisogno = getFabbisognoCached(resData);
+  const vociMeta = preparaVociFabbisognoMeta(fabbisogno);
+  const gruppiMeta = getGruppiSinonimoMeta();
   const manualOverrides = leggiManualOverrides();
 
   let totalToOrder = 0;
@@ -1233,27 +1233,25 @@ const g =
       ? new RegExp(`(^|[^0-9.])${escapeRx(dosClean)}(?![0-9/])`, 'i')
       : null;
 
-    const tokensPa = estraiTokensNome(med.active_ingredient);
-    const tokensNc = estraiTokensNome(ncRaw);
+    const tokensPa4 = estraiTokensNome(med.active_ingredient).filter((t) => t.length >= 4);
+    const tokensNc4 = estraiTokensNome(ncRaw).filter((t) => t.length >= 4);
+    const gruppiMed = preparaGruppiSinonimoPerMed(med, gruppiMeta);
 
-    const corrispondenze = vociFabbisogno.filter(([chiave]) => {
-      const ch = chiave.toUpperCase();
-      const chLow = chiave.toLowerCase();
-      const matchNome =
-        (nc && nc.length > 2 && ch.includes(nc)) ||
-        (pa && pa.length > 2 && ch.includes(pa)) ||
-        tokensNc.some((t) => t.length >= 4 && chLow.includes(t)) ||
-        tokensPa.some((t) => t.length >= 4 && chLow.includes(t)) ||
-        matchSinonimoAlert(med, chLow);
-      if (!matchNome) return false;
-      if (dosRegex) return dosRegex.test(normDosaggioConfronto(chLow));
-      return true;
+    const corrispondenze = vociMeta.filter((v) => {
+      if (dosRegex && !dosRegex.test(v.chDosNorm)) return false;
+      return (
+        (nc && nc.length > 2 && v.chUp.includes(nc)) ||
+        (pa && pa.length > 2 && v.chUp.includes(pa)) ||
+        tokensNc4.some((t) => v.chLow.includes(t)) ||
+        tokensPa4.some((t) => v.chLow.includes(t)) ||
+        matchGruppiPrecalcolati(gruppiMed, v.chLow, v.chiaveCombinata)
+      );
     });
 
     let pezziAcc = 0;
     let pezziNonAcc = 0;
     let unitaRilevata = 'cp';
-    corrispondenze.forEach(([, val]) => {
+    corrispondenze.forEach(({ val }) => {
       pezziAcc += Number(val.fabbisognoACC || 0);
       pezziNonAcc += Number(val.fabbisognoNonACC || 0);
       if (val.unita) unitaRilevata = val.unita;
