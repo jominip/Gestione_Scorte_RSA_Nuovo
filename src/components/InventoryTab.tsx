@@ -55,13 +55,115 @@ const pulisciSegnapostoInv = (raw: unknown): string => {
   return s;
 };
 
+const TERAPIE_CACHE_TTL_MS = 30_000;
+let terapieCacheRes: { success: boolean; data: any } | null = null;
+let terapieCacheTs = 0;
+let terapieInFlight: Promise<any> | null = null;
+
+async function caricaStatoTerapieConCache() {
+  const now = Date.now();
+  if (terapieCacheRes && now - terapieCacheTs < TERAPIE_CACHE_TTL_MS) {
+    return terapieCacheRes;
+  }
+  if (terapieInFlight) {
+    return terapieInFlight;
+  }
+  terapieInFlight = caricaStatoTerapie()
+    .then((res: any) => {
+      if (res && res.success && res.data) {
+        terapieCacheRes = { success: true, data: res.data };
+        terapieCacheTs = Date.now();
+      }
+      return res;
+    })
+    .finally(() => {
+      terapieInFlight = null;
+    });
+  return terapieInFlight;
+}
+
+interface SchedaIndexInvItem {
+  scheda: SchedaProntuarioRsa;
+  isCombinata: boolean;
+  parti: { low: string; comp: string }[];
+  princLow: string;
+  princComp: string;
+  aliasCompSet: Set<string>;
+  aliasLong: { low: string; comp: string }[];
+}
+
+interface SchedeIndexInv {
+  byId: Map<string, SchedaProntuarioRsa>;
+  byPaBase: Map<string, SchedaProntuarioRsa>;
+  items: SchedaIndexInvItem[];
+}
+
+const schedeIndexInvCache = new WeakMap<
+  SchedaProntuarioRsa[],
+  SchedeIndexInv
+>();
+
+const getSchedeIndexInv = (schede: SchedaProntuarioRsa[]): SchedeIndexInv => {
+  const cached = schedeIndexInvCache.get(schede);
+  if (cached) return cached;
+
+  const byId = new Map<string, SchedaProntuarioRsa>();
+  const byPaBase = new Map<string, SchedaProntuarioRsa>();
+  const items: SchedaIndexInvItem[] = [];
+
+  for (const s of schede) {
+    if (!byId.has(s.id)) byId.set(s.id, s);
+    const princBase = s.principioAttivo.replace(/\([^)]*\)/g, '').trim();
+    const princBaseComp = compattaChiaveProntuario(princBase);
+    if (princBaseComp && !byPaBase.has(princBaseComp)) {
+      byPaBase.set(princBaseComp, s);
+    }
+
+    const isCombinata = s.principioAttivo.includes('+');
+    const parti = isCombinata
+      ? princBase
+          .split('+')
+          .map((p) => p.trim().toLowerCase())
+          .filter((p) => p.length >= 3)
+          .map((p) => ({ low: p, comp: compattaChiaveProntuario(p) }))
+      : [];
+
+    const aliasCompSet = new Set<string>();
+    const aliasLong: { low: string; comp: string }[] = [];
+    for (const a of s.alias) {
+      const aComp = compattaChiaveProntuario(a);
+      if (aComp) aliasCompSet.add(aComp);
+      const al = a.trim().toLowerCase();
+      if (al.length >= 4) {
+        aliasLong.push({ low: al, comp: compattaChiaveProntuario(al) });
+      }
+    }
+
+    items.push({
+      scheda: s,
+      isCombinata,
+      parti,
+      princLow: princBase.length >= 3 ? princBase.toLowerCase() : '',
+      princComp: princBase.length >= 3 ? princBaseComp : '',
+      aliasCompSet,
+      aliasLong,
+    });
+  }
+
+  const index: SchedeIndexInv = { byId, byPaBase, items };
+  schedeIndexInvCache.set(schede, index);
+  return index;
+};
+
 const trovaSchedaProntuarioPerMed = (
   med: any,
   schede: SchedaProntuarioRsa[]
 ): SchedaProntuarioRsa | null => {
   if (!schede || schede.length === 0) return null;
+  const index = getSchedeIndexInv(schede);
+
   if (med?.prontuario_key) {
-    const byId = schede.find((s) => s.id === med.prontuario_key);
+    const byId = index.byId.get(String(med.prontuario_key));
     if (byId) return byId;
   }
 
@@ -71,12 +173,7 @@ const trovaSchedaProntuarioPerMed = (
   const cnComp = compattaChiaveProntuario(cn);
 
   if (aiComp.length >= 3) {
-    const esatta = schede.find(
-      (s) =>
-        compattaChiaveProntuario(
-          s.principioAttivo.replace(/\([^)]*\)/g, '').trim()
-        ) === aiComp
-    );
+    const esatta = index.byPaBase.get(aiComp);
     if (esatta) return esatta;
   }
 
@@ -92,49 +189,40 @@ const trovaSchedaProntuarioPerMed = (
   let migliore: SchedaProntuarioRsa | null = null;
   let bestScore = 0;
 
-  for (const s of schede) {
-    if (docCombinato && !s.principioAttivo.includes('+')) continue;
+  for (const item of index.items) {
+    if (docCombinato && !item.isCombinata) continue;
     let score = 0;
-    const princBase = s.principioAttivo.replace(/\([^)]*\)/g, '').trim();
 
-    if (s.principioAttivo.includes('+')) {
-      const parti = princBase
-        .split('+')
-        .map((p) => p.trim().toLowerCase())
-        .filter((p) => p.length >= 3);
+    if (item.isCombinata) {
       if (
-        parti.length >= 2 &&
-        parti.every((p) => unito.includes(p) || compUnito.includes(compattaChiaveProntuario(p)))
+        item.parti.length >= 2 &&
+        item.parti.every(
+          (p) => unito.includes(p.low) || compUnito.includes(p.comp)
+        )
       ) {
         score += 140;
       }
     } else if (
-      princBase.length >= 3 &&
-      (unito.includes(princBase.toLowerCase()) ||
-        compUnito.includes(compattaChiaveProntuario(princBase)))
+      item.princLow &&
+      (unito.includes(item.princLow) || compUnito.includes(item.princComp))
     ) {
       score += 90;
     }
 
     const matchAliasEsatto =
-      cnComp.length >= 3 &&
-      s.alias.some((a) => compattaChiaveProntuario(a) === cnComp);
+      cnComp.length >= 3 && item.aliasCompSet.has(cnComp);
     const matchAlias =
       matchAliasEsatto ||
-      s.alias.some((a) => {
-        const al = a.trim().toLowerCase();
-        return (
-          al.length >= 4 &&
-          (unito.includes(al) || compUnito.includes(compattaChiaveProntuario(al)))
-        );
-      });
+      item.aliasLong.some(
+        (a) => unito.includes(a.low) || compUnito.includes(a.comp)
+      );
     if (matchAlias) {
       score += matchAliasEsatto ? 155 : 40;
     }
 
     if (score > bestScore) {
       bestScore = score;
-      migliore = s;
+      migliore = item.scheda;
     }
   }
 
