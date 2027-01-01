@@ -353,17 +353,23 @@ if (/clexane|enoxaparina|seledie|fraxiparina|innohep/i.test(nome)) {
       return { quantita_31gg: fialeGiorno * 31, unita: 'fiale' };
     }
 
-    // Cerotti transdermici (riconoscimento sia per dicitura generica che per molecola/marchio commerciale)
-    if (/cerott|cer\b|transderm|fentanil|fentanyl|matrifen|durogesic|transtec|butrans|exelon|rivastigmin|deponit|epinitril|adesitrin/i.test(nome)) {
-      // 1. Cerotti settimanali (es. Butrans o prescrizioni a frequenza 7 giorni): 4 cerotti/mese
-      if (isSettimanale || /butrans|ogni\s*7\s*giorn/i.test(nome)) {
-        return { quantita_31gg: 4, unita: 'cer' };
+// Cerotti transdermici (riconoscimento sia per dicitura generica che per molecola/marchio commerciale)
+    if (/cerott|cer\b|transderm|fentanil|fentanyl|matrifen|durogesic|transtec|butrans|catapresan|exelon|rivastigmin|deponit|epinitril|adesitrin/i.test(nome)) {
+      if (giorniSettTesto.size > 0) {
+        return { quantita_31gg: contaGiorniSettimana31(giorniSettTesto), unita: 'cer' };
+      }
+      // 1. Cerotti settimanali (es. Butrans, Catapresan o prescrizioni a frequenza 7 giorni)
+      if (isSettimanale || /butrans|catapresan|ogni\s*7\s*giorn/i.test(testoFreq)) {
+        return { quantita_31gg: contaGiorniSettimana31(new Set([1])), unita: 'cer' };
       }
       // 2. Cerotti a 72 ore (Fentanyl, Durogesic, Matrifen, Transtec, Buprenorfina): cambio ogni 3 giorni = 10 cerotti/mese
-      // Clinicamente questi principi attivi durano sempre 72h, anche se non esplicitato nel testo
-      if (/72\s*h|3\s*giorn|ogni\s*3|ogni\s*72/i.test(nome) || fr === 'm10' || fr === 't3' || /fentanil|fentanyl|matrifen|durogesic|transtec|buprenorfin/i.test(nome)) {
+      if (/72\s*h|3\s*giorn|ogni\s*3|ogni\s*72/i.test(testoFreq) || fr === 'm10' || fr === 't3' || /fentanil|fentanyl|matrifen|durogesic|transtec|buprenorfin/i.test(nome)) {
         return { quantita_31gg: 10, unita: 'cer' };
       }
+      // 3. Cerotti giornalieri (Rivastigmina/Exelon, Nitroglicerina/Deponit/Epinitril): 1 al giorno (max 2)
+      const cerGiorno = qNum > 2 ? 1 : (qNum || 1);
+      return { quantita_31gg: cerGiorno * 31, unita: 'cer' };
+    }
       // 3. Cerotti giornalieri (Rivastigmina/Exelon, Nitroglicerina/Deponit/Epinitril): 1 al giorno (max 2)
       const cerGiorno = qNum > 2 ? 1 : (qNum || 1);
       return { quantita_31gg: cerGiorno * 31, unita: 'cer' };
