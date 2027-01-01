@@ -293,20 +293,42 @@ const formeCompatibili = (formaA: string, formaB: string): boolean => {
 const escapeRx = (s: string): string =>
   s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const terminePresenteInTesto = (
-  termRaw: string,
+interface TermineCompilatoProntuario {
+  tLow: string;
+  tComp: string;
+  rx: RegExp | null;
+}
+
+const compilaTermineProntuario = (
+  termRaw: string
+): TermineCompilatoProntuario | null => {
+  const tLow = normalizzaAlias(termRaw);
+  if (!tLow || tLow.length < 3) return null;
+  if (tLow.length <= 4) {
+    return {
+      tLow,
+      tComp: '',
+      rx: new RegExp(`(?:^|[^a-z0-9])${escapeRx(tLow)}(?:$|[^a-z0-9])`, 'i'),
+    };
+  }
+  return {
+    tLow,
+    tComp: compattaChiaveProntuario(tLow),
+    rx: null,
+  };
+};
+
+const matchTermineCompilato = (
+  term: TermineCompilatoProntuario | null,
   low: string,
   comp: string
 ): boolean => {
-  const tLow = normalizzaAlias(termRaw);
-  if (!tLow || tLow.length < 3) return false;
-  if (tLow.length <= 4) {
-    return new RegExp(
-      `(?:^|[^a-z0-9])${escapeRx(tLow)}(?:$|[^a-z0-9])`,
-      'i'
-    ).test(low);
-  }
-  return low.includes(tLow) || comp.includes(compattaChiaveProntuario(tLow));
+  if (!term) return false;
+  if (term.rx) return term.rx.test(low);
+  return (
+    low.includes(term.tLow) ||
+    (term.tComp.length > 0 && comp.includes(term.tComp))
+  );
 };
 
 const estraiListaSchedeDaPayload = (payload: unknown): SchedaProntuarioRsa[] => {
