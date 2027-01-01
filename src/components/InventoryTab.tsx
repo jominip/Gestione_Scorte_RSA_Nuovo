@@ -760,8 +760,52 @@ const [sendingOrders, setSendingOrders] = useState<boolean>(false);
     setProntuarioQuery('');
   };
 
+const countAnomalieAllinea = useMemo(() => {
+    if (category !== 'farmaco') return 0;
+    let count = 0;
+
+    for (const med of medications) {
+      if (!med || med.category !== 'farmaco' || med.hidden) continue;
+      const aiRaw = String(med.active_ingredient ?? '');
+      const dosRaw = String(med.dosage ?? '');
+      const cnRaw = String(med.commercial_name ?? '');
+      const dosClean = pulisciSegnapostoInv(dosRaw);
+
+      const dosaggioTronco = Boolean(
+        dosClean && REGEX_DOSAGGIO_TRONCO_INV.test(dosClean)
+      );
+      const dosaggioMancante = !dosClean;
+      const spaziAnomali =
+        /[\t\r\n]|\s{2,}/.test(aiRaw) ||
+        /[\t\r\n]|\s{2,}/.test(dosRaw) ||
+        /[\t\r\n]|\s{2,}/.test(cnRaw);
+
+      if (dosaggioTronco || dosaggioMancante || spaziAnomali) {
+        count += 1;
+        continue;
+      }
+
+      if (Number(med.pack_size || 0) <= 1 && dosClean) {
+        const aiClean = pulisciSegnapostoInv(aiRaw);
+        const cnClean = pulisciSegnapostoInv(cnRaw);
+        const formMatch = trovaFormulazioneProntuario({
+          prontuarioKey: med.prontuario_key,
+          principioAttivo: aiClean,
+          nomeCommerciale: cnClean,
+          dosaggio: dosClean,
+          itemType: med.item_type || '',
+        });
+        if (formMatch?.packSize && formMatch.packSize > 1) {
+          count += 1;
+        }
+      }
+    }
+
+    return count;
+  }, [category, medications, prontuarioSnapshot.schede]);
+
   const vociAllineaProntuario = useMemo(() => {
-    if (category !== 'farmaco') return [];
+    if (category !== 'farmaco' || !showAllineaModal) return [];
     const schede = prontuarioSnapshot.schede;
     const out: any[] = [];
 
@@ -848,12 +892,7 @@ const [sendingOrders, setSendingOrders] = useState<boolean>(false);
       );
     });
     return out;
-  }, [category, medications, prontuarioSnapshot.schede]);
-
-  const countAnomalieAllinea = useMemo(
-    () => vociAllineaProntuario.filter((v) => v.eAnomalia).length,
-    [vociAllineaProntuario]
-  );
+  }, [category, showAllineaModal, medications, prontuarioSnapshot.schede]);
 
   const getAllineaDraft = (item: any) => {
     const id = String(item.med.id);
