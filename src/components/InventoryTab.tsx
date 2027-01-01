@@ -481,17 +481,27 @@ type Props = {
   onOpenOrdini?: () => void;
 };
 
+const DATE_TIME_FMT_INV = new Intl.DateTimeFormat('it-IT', {
+  day: '2-digit',
+  month: '2-digit',
+  year: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+const dateTimeCacheInv = new Map<string, string>();
+
 const formatDateTime = (dateString?: string): string => {
   if (!dateString) return '—';
+  const cached = dateTimeCacheInv.get(dateString);
+  if (cached !== undefined) return cached;
   const date = new Date(dateString);
   if (isNaN(date.getTime())) return '—';
-  return date.toLocaleString('it-IT', {
-    day: '2-digit',
-    month: '2-digit',
-    year: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  const formatted = DATE_TIME_FMT_INV.format(date);
+  if (dateTimeCacheInv.size >= 1500) {
+    dateTimeCacheInv.clear();
+  }
+  dateTimeCacheInv.set(dateString, formatted);
+  return formatted;
 };
 
 function EditableText({ value, onSave }: { value: string; onSave: (val: string) => void }) {
