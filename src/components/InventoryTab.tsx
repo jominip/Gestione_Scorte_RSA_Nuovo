@@ -2539,6 +2539,31 @@ const handleMoveToNonInUso = async () => {
                 )}
               </button>
             )}
+            {category === 'farmaco' && (
+              <button
+                type="button"
+                onClick={() =>
+                  handleProtectedAction(() => {
+                    setAllineaFeedback(null);
+                    setShowAllineaModal(true);
+                  })
+                }
+                className={`btn-secondary text-xs py-1.5 px-3 flex items-center gap-1.5 font-bold ${
+                  countAnomalieAllinea > 0
+                    ? 'bg-indigo-50 border-indigo-300 text-indigo-900 hover:bg-indigo-100'
+                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                }`}
+                title="Allinea dosaggi tronchi, pezzi/scatola e chiavi dal Prontuario Unico RSA"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5 text-indigo-600" />
+                <span>Allinea da Prontuario</span>
+                {countAnomalieAllinea > 0 && (
+                  <span className="bg-indigo-600 text-white text-[10px] px-1.5 py-0.2 rounded-full font-extrabold">
+                    {countAnomalieAllinea}
+                  </span>
+                )}
+              </button>
+            )}
             {category === 'farmaco' && nonInUsoAvvisi.length > 0 && (
               <button
                 type="button"
