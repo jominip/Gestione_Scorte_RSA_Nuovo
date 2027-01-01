@@ -144,10 +144,158 @@ function parseQuantitaDose(raw) {
   return 1;
 }
 
-// Logica di calcolo posologia (allineata a FabbisognoTerapiePage)
+const SINONIMI_ALERT_RSA = [
+  ['furosemide', 'lasix'],
+  ['carvedilolo', 'dilatrend'],
+  ['bisoprololo', 'congescor', 'sequacor', 'cardicor'],
+  ['nebivololo', 'lobivon'],
+  ['amlodipina', 'norvasc'],
+  ['ramipril', 'triatec'],
+  ['irbesartan', 'aprovel', 'karvea'],
+  ['valsartan', 'tareg', 'rixil'],
+  ['losartan', 'lortaan'],
+  ['olmesartan', 'olmetec', 'olprezide'],
+  ['perindopril', 'coversyl', 'procaptan'],
+  ['enalapril', 'enapren'],
+  ['lisinopril', 'zestril'],
+  ['potassio cloruro', 'kcl', 'kcl-retard', 'lentok'],
+  ['levetiracetam', 'keppra'],
+  ['lamotrigina', 'lamictal'],
+  ['topiramato', 'topamax'],
+  ['acido valproico', 'sodio valproato', 'valproato', 'depakin'],
+  ['carbamazepina', 'tegretol'],
+  ['pregabalin', 'lyrica'],
+  ['pantoprazolo', 'pantorc', 'peptazol', 'pantopan'],
+  ['omeprazolo', 'omeprazen', 'losec', 'mepral', 'antra'],
+  ['lansoprazolo', 'lansox', 'limpidex'],
+  ['esomeprazolo', 'lucen', 'nexium', 'esopral'],
+  ['metformina', 'glucophage', 'metforal', 'zuglimet', 'slowmet', 'metbay'],
+  ['acido acetilsalicilico', 'acetilsalicilico', 'cardioaspirin', 'ascriptin'],
+  ['clopidogrel', 'plavix'],
+  ['warfarin', 'coumadin'],
+  ['apixaban', 'eliquis'],
+  ['rivaroxaban', 'xarelto'],
+  ['dabigatran', 'pradaxa'],
+  ['edoxaban', 'lixiana'],
+  ['enoxaparina', 'clexane'],
+  ['colecalciferolo', 'vitamina d', 'dibase'],
+  ['cianocobalamina', 'dobetin'],
+  ['acido alendronico', 'alendronato', 'fosamax'],
+  ['bisacodile', 'dulcolax'],
+  ['macrogol', 'movicol', 'regolint', 'molaxole', 'paxabel'],
+  ['lattulosio', 'lattulac', 'portolac', 'duphalac', 'laevolac'],
+  ['aloperidolo', 'haldol', 'serenase'],
+  ['clozapina', 'leponex'],
+  ['baclofene', 'lioresal'],
+  ['lorazepam', 'tavor'],
+  ['alprazolam', 'xanax', 'frontal'],
+  ['delorazepam', 'en'],
+  ['lormetazepam', 'minias', 'luzul'],
+  ['bromazepam', 'lexotan'],
+  ['diazepam', 'valium', 'tranquirit', 'ansiolin'],
+  ['clonazepam', 'rivotril'],
+  ['quetiapina', 'seroquel'],
+  ['olanzapina', 'zyprexa'],
+  ['risperidone', 'risperdal'],
+  ['promazina', 'talofen'],
+  ['trazodone', 'trittico'],
+  ['mirtazapina', 'remeron'],
+  ['sertralina', 'zoloft'],
+  ['escitalopram', 'cipralex', 'entact'],
+  ['paroxetina', 'sereupin', 'daparox', 'eutimil'],
+  ['duloxetina', 'cymbalta', 'xeristar'],
+  ['venlafaxina', 'efexor', 'faxine'],
+  ['memantina', 'ebixa'],
+  ['donepezil', 'aricept'],
+  ['rivastigmina', 'exelon'],
+  ['biperidene', 'akineton'],
+  ['paracetamolo', 'tachipirina'],
+  ['atorvastatina', 'torvast', 'totalip'],
+  ['rosuvastatina', 'crestor', 'provisacor'],
+  ['simvastatina', 'sivastin', 'zocor'],
+  ['levotiroxina', 'eutirox', 'tirosint'],
+  ['allopurinolo', 'zyloric', 'allurit'],
+  ['tamsulosina', 'omnic', 'pradif'],
+  ['betametasone', 'bentelan'],
+  ['desametasone', 'soldesam'],
+  ['prednisone', 'deltacortene'],
+  ['metilprednisolone', 'urbason', 'medrol'],
+];
+
+function matchTokenSicuroAlert(tok, testo) {
+  if (!tok || !testo) return false;
+  if (tok.length <= 3) {
+    return new RegExp(`(^|[^a-z0-9])${escapeRx(tok)}(?![a-z0-9])`, 'i').test(testo);
+  }
+  return testo.includes(tok);
+}
+
+function matchSinonimoAlert(med, chiaveLow) {
+  const testoMed = `${med.active_ingredient || ''} ${med.commercial_name || ''}`.toLowerCase();
+  for (const gruppo of SINONIMI_ALERT_RSA) {
+    const inMed = gruppo.some((term) => matchTokenSicuroAlert(term, testoMed));
+    if (!inMed) continue;
+    if (gruppo.some((term) => matchTokenSicuroAlert(term, chiaveLow))) return true;
+  }
+  return false;
+}
+
+function estraiGiorniSettimana31(testo) {
+  const t = String(testo || '').toLowerCase();
+  const giorni = new Set();
+  const completi = [
+    [1, /\bluned[iì]\b/i],
+    [2, /\bmarted[iì]\b/i],
+    [3, /\bmercoled[iì]\b/i],
+    [4, /\bgioved[iì]\b/i],
+    [5, /\bvenerd[iì]\b/i],
+    [6, /\bsabato\b/i],
+    [0, /\bdomenica\b/i],
+  ];
+  completi.forEach(([idx, rx]) => {
+    if (rx.test(t)) giorni.add(idx);
+  });
+  const abbrev = [
+    [1, /\blun\.?\b/i],
+    [2, /\bmar\.?\b/i],
+    [3, /\bmer\.?\b/i],
+    [4, /\bgio\.?\b/i],
+    [5, /\bven\.?\b/i],
+    [6, /\bsab\.?\b/i],
+    [0, /\bdom\.?\b/i],
+  ];
+  const parentesi = t.match(/\(([^)]+)\)/g) || [];
+  parentesi.forEach((bl) => {
+    abbrev.forEach(([idx, rx]) => {
+      if (rx.test(bl)) giorni.add(idx);
+    });
+  });
+  abbrev.forEach(([idx, rx]) => {
+    const rxC = new RegExp(`\\b(?:ogni|il|di|e|dal|al)\\s+${rx.source.replace(/^\\b/, '')}`, 'i');
+    if (rxC.test(t)) giorni.add(idx);
+  });
+  return giorni;
+}
+
+function contaGiorniSettimana31(targetDayIndices) {
+  if (!targetDayIndices || targetDayIndices.size === 0) return 0;
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  let count = 0;
+  for (let i = 0; i < 31; i++) {
+    const d = new Date(start);
+    d.setDate(start.getDate() + i);
+    if (targetDayIndices.has(d.getDay())) count++;
+  }
+  return count;
+}
+
+// Logica di calcolo posologia (allineata per ACC e NON ACC)
 function calcolaDoseFarmaco(item) {
   const nome = (item.n || '').trim();
   const nomeUpper = nome.toUpperCase();
+  const noteExtra = String(item.note || item.nt || item.posologia || '').trim();
+  const testoFreq = `${nome.toLowerCase()} ${noteExtra.toLowerCase()}`.trim();
   const qNum = parseQuantitaDose(item.q);
   const fr = (item.fr || '').toLowerCase();
 
@@ -161,27 +309,30 @@ function calcolaDoseFarmaco(item) {
   }
 
   const isPluriMensile =
-    /ogni\s*(?:[2-9]|1[0-2])\s*mes[ei]|bimestr|trimestr|quadrimestr|semestr|annual|ogni\s*(?:60|90|120|180|365)\s*(?:gg|giorn)|1\s*(?:v\.?|volta)\s*(?:all['\s]*anno|\/anno)/i.test(nome) ||
+    /ogni\s*(?:[2-9]|1[0-2])\s*mes[ei]|bimestr|trimestr|quadrimestr|semestr|annual|ogni\s*(?:60|90|120|180|365)\s*(?:gg|giorn)|1\s*(?:v\.?|volta)\s*(?:all['\s]*anno|\/anno)/i.test(testoFreq) ||
     (typeof item.ev === 'number' && item.ev >= 60);
   if (isPluriMensile) {
     const isFialaOFlacone = /\d*\s*(?:fl|flac|fial|sir|siring)\b|fiale?|flacone?/i.test(nome);
     return { quantita_31gg: 1, unita: isFialaOFlacone ? 'fl' : 'cp' };
   }
 
-  const isSettimanale = /settiman|1\s*v.*sett|ogni\s*7|luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|sabato|domenica/i.test(nome) || fr === 's1';
+  const giorniSettTesto = estraiGiorniSettimana31(testoFreq);
+  const isSettimanale = /settiman|1\s*v.*sett|ogni\s*7/i.test(testoFreq) || giorniSettTesto.size === 1 || fr === 's1';
 
   if (/dibase|colecalciferolo|vitamina\s*d/i.test(nome)) {
     if (/gtt|gocce/i.test(nome)) return { quantita_31gg: 1, unita: 'fl' };
-    if (isSettimanale) return { quantita_31gg: 4, unita: 'fl' };
-    if (/quindic|2\s*v.*mese|ogni\s*15/i.test(nome) || fr === 'm2') return { quantita_31gg: 2, unita: 'fl' };
-    if (/mensil|1\s*v.*mese/i.test(nome) || fr === 'm1') return { quantita_31gg: 1, unita: 'fl' };
+    if (giorniSettTesto.size > 0) return { quantita_31gg: contaGiorniSettimana31(giorniSettTesto), unita: 'fl' };
+    if (isSettimanale) return { quantita_31gg: contaGiorniSettimana31(new Set([1])), unita: 'fl' };
+    if (/quindic|2\s*v.*mese|ogni\s*15|ogni\s*2\s*sett/i.test(testoFreq) || fr === 'm2') return { quantita_31gg: 2, unita: 'fl' };
+    if (/mensil|1\s*v.*mese/i.test(testoFreq) || fr === 'm1') return { quantita_31gg: 1, unita: 'fl' };
     return { quantita_31gg: 1, unita: 'fl' };
   }
 
   if (/dobetin|cianocobalamina|vitamina\s*b12/i.test(nome)) {
-    if (isSettimanale) return { quantita_31gg: 4, unita: 'fiale' };
-    if (/quindic|2\s*v.*mese|ogni\s*15/i.test(nome) || fr === 'm2') return { quantita_31gg: 2, unita: 'fiale' };
-    if (/mensil|1\s*v.*mese/i.test(nome) || fr === 'm1') return { quantita_31gg: 1, unita: 'fiale' };
+    if (giorniSettTesto.size > 0) return { quantita_31gg: contaGiorniSettimana31(giorniSettTesto), unita: 'fiale' };
+    if (isSettimanale) return { quantita_31gg: contaGiorniSettimana31(new Set([1])), unita: 'fiale' };
+    if (/quindic|2\s*v.*mese|ogni\s*15|ogni\s*2\s*sett/i.test(testoFreq) || fr === 'm2') return { quantita_31gg: 2, unita: 'fiale' };
+    if (/mensil|1\s*v.*mese/i.test(testoFreq) || fr === 'm1') return { quantita_31gg: 1, unita: 'fiale' };
     return { quantita_31gg: 4, unita: 'fiale' };
   }
 
@@ -190,9 +341,12 @@ function calcolaDoseFarmaco(item) {
     return { quantita_31gg: fialeGiorno * 31, unita: 'fiale' };
   }
 
-  if (/cerott|cer\b|transderm/i.test(nome)) {
-    if (isSettimanale) return { quantita_31gg: 4, unita: 'cer' };
-    if (/72\s*h|3\s*giorn|ogni\s*3/i.test(nome) || fr === 'm10' || fr === 't3') {
+  if (/cerott|cer\b|transderm|fentanil|fentanyl|matrifen|durogesic|transtec|butrans|catapresan|exelon|rivastigmin|deponit|epinitril|adesitrin/i.test(nome)) {
+    if (giorniSettTesto.size > 0) return { quantita_31gg: contaGiorniSettimana31(giorniSettTesto), unita: 'cer' };
+    if (isSettimanale || /butrans|catapresan|ogni\s*7\s*giorn/i.test(testoFreq)) {
+      return { quantita_31gg: contaGiorniSettimana31(new Set([1])), unita: 'cer' };
+    }
+    if (/72\s*h|3\s*giorn|ogni\s*3|ogni\s*72/i.test(testoFreq) || fr === 'm10' || fr === 't3' || /fentanil|fentanyl|matrifen|durogesic|transtec/i.test(nome)) {
       return { quantita_31gg: 10, unita: 'cer' };
     }
     const cerGiorno = qNum > 2 ? 1 : (qNum || 1);
@@ -208,14 +362,18 @@ function calcolaDoseFarmaco(item) {
     return { quantita_31gg: 1, unita: 'confez' };
   }
 
-  if (fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome)) {
+  if (fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(testoFreq)) {
     return { quantita_31gg: 1, unita: 'pz' };
   }
 
   const calcolaGiorni31 = () => {
     if (typeof item.gs === 'string' && /^[01]{7}$/.test(item.gs)) {
-      const nGg = (item.gs.match(/1/g) || []).length;
-      return nGg > 0 ? Math.ceil((nGg * 31) / 7) : 0;
+      const mappaBitDay = [1, 2, 3, 4, 5, 6, 0];
+      const gSet = new Set();
+      for (let i = 0; i < 7; i++) {
+        if (item.gs[i] === '1') gSet.add(mappaBitDay[i]);
+      }
+      return gSet.size > 0 ? contaGiorniSettimana31(gSet) : 0;
     }
     if (typeof item.ev === 'number' && item.ev > 0) {
       return Math.ceil(31 / item.ev);
@@ -228,24 +386,42 @@ function calcolaDoseFarmaco(item) {
     }
     if (fr === 'alt' || fr === 'g2') return Math.ceil(31 / 2);
     if (fr === 'g3' || fr === 'h72') return Math.ceil(31 / 3);
-    if (fr === 's1' || fr === 'g7') return Math.ceil(31 / 7);
+    if (fr === 's1' || fr === 'g7') return contaGiorniSettimana31(new Set([1]));
     if (fr === 's2') return Math.ceil((2 * 31) / 7);
     if (fr === 'm2') return 2;
 
-    if (/gg\s*altern|giorni\s*altern|ogni\s*2\s*giorn/i.test(nome)) return Math.ceil(31 / 2);
-    if (/ogni\s*3\s*giorn|ogni\s*72\s*or/i.test(nome)) return Math.ceil(31 / 3);
-    if (/ogni\s*7\s*giorn/i.test(nome)) return Math.ceil(31 / 7);
-    if (/dal\s*lun(?:ed[iì])?\s*al\s*mar/i.test(nome)) return Math.ceil((2 * 31) / 7);
-    if (/dal\s*lun(?:ed[iì])?\s*al\s*mer/i.test(nome)) return Math.ceil((3 * 31) / 7);
-    if (/dal\s*lun(?:ed[iì])?\s*al\s*gio/i.test(nome)) return Math.ceil((4 * 31) / 7);
-    if (/dal\s*lun(?:ed[iì])?\s*al\s*ven/i.test(nome)) return Math.ceil((5 * 31) / 7);
-    if (/dal\s*lun(?:ed[iì])?\s*al\s*sab/i.test(nome)) return Math.ceil((6 * 31) / 7);
-    if (/dal\s*ven(?:erd[iì])?\s*al\s*dom/i.test(nome)) return Math.ceil((3 * 31) / 7);
+    if (/gg\s*altern|giorni\s*altern|1\s*giorno\s*s[iì]\s*e\s*1\s*no|ogni\s*2\s*giorn/i.test(testoFreq)) return Math.ceil(31 / 2);
+    if (/ogni\s*72\s*or/i.test(testoFreq)) return Math.ceil(31 / 3);
+    const mOgniNGg = /\bogni\s*(\d{1,2})\s*(?:gg|giorn[io]?)\b/i.exec(testoFreq);
+    if (mOgniNGg) {
+      const step = parseInt(mOgniNGg[1], 10);
+      if (step === 15) return 2;
+      if (step === 30 || step === 31) return 1;
+      if (step > 0) return Math.ceil(31 / step);
+    }
+    if (/quindic|ogni\s*2\s*sett/i.test(testoFreq)) return 2;
+    if (/ogni\s*mese|mensil|1\s*(?:v\.?|volta)\s*(?:al|\/)\s*mese/i.test(testoFreq)) return 1;
 
-    const mSett = /\b([1-7])\s*(?:gg|giorni|volte|v\.?)\s*(?:a(?:lla)?|\/|x)\s*sett/i.exec(nome);
-    if (mSett) return Math.ceil((parseInt(mSett[1], 10) * 31) / 7);
+    if (/dal\s*lun(?:ed[iì])?\s*al\s*mar/i.test(testoFreq)) return Math.ceil((2 * 31) / 7);
+    if (/dal\s*lun(?:ed[iì])?\s*al\s*mer/i.test(testoFreq)) return Math.ceil((3 * 31) / 7);
+    if (/dal\s*lun(?:ed[iì])?\s*al\s*gio/i.test(testoFreq)) return Math.ceil((4 * 31) / 7);
+    if (/dal\s*lun(?:ed[iì])?\s*al\s*ven/i.test(testoFreq)) return Math.ceil((5 * 31) / 7);
+    if (/dal\s*lun(?:ed[iì])?\s*al\s*sab/i.test(testoFreq)) return Math.ceil((6 * 31) / 7);
+    if (/dal\s*ven(?:erd[iì])?\s*al\s*dom/i.test(testoFreq)) return Math.ceil((3 * 31) / 7);
 
-    const mMese = /\b([1-9])\s*(?:volte|v\.?)\s*(?:al|\/|x)\s*mese/i.exec(nome);
+    if (giorniSettTesto.size > 0 && giorniSettTesto.size <= 6) {
+      return contaGiorniSettimana31(giorniSettTesto);
+    }
+
+    const mSett = /\b([1-7])\s*(?:gg|giorni|volte|v\.?)\s*(?:a(?:lla)?|\/|x)\s*sett/i.exec(testoFreq);
+    if (mSett) {
+      const nVolte = parseInt(mSett[1], 10);
+      if (nVolte === 1) return contaGiorniSettimana31(new Set([1]));
+      return Math.ceil((nVolte * 31) / 7);
+    }
+    if (/settimanal/i.test(testoFreq)) return contaGiorniSettimana31(new Set([1]));
+
+    const mMese = /\b([1-9])\s*(?:volte|v\.?)\s*(?:al|\/|x)\s*mese/i.exec(testoFreq);
     if (mMese) return parseInt(mMese[1], 10);
 
     return 31;
