@@ -34,6 +34,112 @@ import {
   salvaConfermaNonInUso,
   calcolaOrdiniDaGiacenza,
 } from '../distributionAlerts';
+import {
+  getProntuarioSnapshot,
+  subscribeProntuario,
+  syncProntuarioDaCloud,
+  cercaVociProntuario,
+  trovaFormulazioneProntuario,
+  testoSembraCombinato,
+  compattaChiaveProntuario,
+  type SchedaProntuarioRsa,
+  type FormulazioneProntuarioRsa,
+} from '@/lib/prontuarioSync';
+
+const REGEX_DOSAGGIO_TRONCO_INV =
+  /\d+[.,](?:\s*(?:mg|mcg|µg|ug|g|gr|ml|ui|%)|$)/i;
+
+const pulisciSegnapostoInv = (raw: unknown): string => {
+  const s = String(raw ?? '').trim();
+  if (!s || s === '—' || s === '–' || s === '-' || s === '--') return '';
+  return s;
+};
+
+const trovaSchedaProntuarioPerMed = (
+  med: any,
+  schede: SchedaProntuarioRsa[]
+): SchedaProntuarioRsa | null => {
+  if (!schede || schede.length === 0) return null;
+  if (med?.prontuario_key) {
+    const byId = schede.find((s) => s.id === med.prontuario_key);
+    if (byId) return byId;
+  }
+
+  const ai = pulisciSegnapostoInv(med?.active_ingredient);
+  const cn = pulisciSegnapostoInv(med?.commercial_name);
+  const aiComp = compattaChiaveProntuario(ai.replace(/\([^)]*\)/g, '').trim());
+  const cnComp = compattaChiaveProntuario(cn);
+
+  if (aiComp.length >= 3) {
+    const esatta = schede.find(
+      (s) =>
+        compattaChiaveProntuario(
+          s.principioAttivo.replace(/\([^)]*\)/g, '').trim()
+        ) === aiComp
+    );
+    if (esatta) return esatta;
+  }
+
+  const unito = `${ai} ${cn}`.toLowerCase();
+  if (!unito.trim()) return null;
+  const compUnito = compattaChiaveProntuario(unito);
+  const docCombinato =
+    ai.includes('+') ||
+    /[a-zàèéìòù]{3,}\s*\/\s*[a-zàèéìòù]{2,}/i.test(ai) ||
+    testoSembraCombinato(ai) ||
+    testoSembraCombinato(cn);
+
+  let migliore: SchedaProntuarioRsa | null = null;
+  let bestScore = 0;
+
+  for (const s of schede) {
+    if (docCombinato && !s.principioAttivo.includes('+')) continue;
+    let score = 0;
+    const princBase = s.principioAttivo.replace(/\([^)]*\)/g, '').trim();
+
+    if (s.principioAttivo.includes('+')) {
+      const parti = princBase
+        .split('+')
+        .map((p) => p.trim().toLowerCase())
+        .filter((p) => p.length >= 3);
+      if (
+        parti.length >= 2 &&
+        parti.every((p) => unito.includes(p) || compUnito.includes(compattaChiaveProntuario(p)))
+      ) {
+        score += 140;
+      }
+    } else if (
+      princBase.length >= 3 &&
+      (unito.includes(princBase.toLowerCase()) ||
+        compUnito.includes(compattaChiaveProntuario(princBase)))
+    ) {
+      score += 90;
+    }
+
+    const matchAliasEsatto =
+      cnComp.length >= 3 &&
+      s.alias.some((a) => compattaChiaveProntuario(a) === cnComp);
+    const matchAlias =
+      matchAliasEsatto ||
+      s.alias.some((a) => {
+        const al = a.trim().toLowerCase();
+        return (
+          al.length >= 4 &&
+          (unito.includes(al) || compUnito.includes(compattaChiaveProntuario(al)))
+        );
+      });
+    if (matchAlias) {
+      score += matchAliasEsatto ? 155 : 40;
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      migliore = s;
+    }
+  }
+
+  return bestScore > 0 ? migliore : null;
+};
 
 const ADMIN_PIN = '1234'; // Puoi cambiare questo PIN quando vuoi
 
