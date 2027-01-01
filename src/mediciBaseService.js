@@ -804,29 +804,44 @@ const farmaciOspite = [];
       });
     }
 
-    farmaciMap.forEach((item) => {
-      let scatole = 0;
+farmaciMap.forEach((item) => {
+      let scatoleLorde = 0;
       let fabbisognoCp = item.totFabbisogno;
 
       if (item.modo === 'insulina') {
         const penne = Math.max(1, Math.ceil(item.totFabbisogno / 300));
-        scatole = Math.ceil(penne / item.packSize);
+        scatoleLorde = Math.ceil(penne / item.packSize);
         fabbisognoCp = penne;
       } else if (item.modo === 'lattulosio') {
         const fl = item.mlTotali > 0 ? Math.max(1, Math.ceil(item.mlTotali / 200)) : (1 * nMesi);
-        scatole = fl;
+        scatoleLorde = fl;
         fabbisognoCp = fl;
       } else if (item.modo === 'multidose' || item.modo === 'fisso') {
-        scatole = item.scatoleFisse;
+        scatoleLorde = item.scatoleFisse;
         fabbisognoCp = item.scatoleFisse;
       } else {
-        scatole = Math.ceil(item.totFabbisogno / item.packSize);
+        scatoleLorde = Math.ceil(item.totFabbisogno / item.packSize);
       }
 
-      if (scatole > 0) {
+      if (scatoleLorde > 0) {
+        const matchArmadio = trovaFarmacoInArmadio(item.farmaco, medications);
+        let scatole = scatoleLorde;
+        let giacenzaArmadio = 0;
+
+        if (matchArmadio) {
+          giacenzaArmadio = getGiacenzaTotaleMed(matchArmadio.med);
+          const disponibile = scorteResidueMap.get(matchArmadio.medKey) ?? 0;
+          const coperte = Math.min(disponibile, scatoleLorde);
+          scatole = Math.max(0, scatoleLorde - coperte);
+          scorteResidueMap.set(matchArmadio.medKey, Math.max(0, disponibile - coperte));
+        }
+
+        // Esporta sempre la riga: se coperta dall'armadio avrà scatole: 0 per verifica clinica
         farmaciOspite.push({
           farmaco: item.farmaco,
           scatole,
+          scatoleLorde,
+          giacenzaArmadio,
           packSize: item.packSize,
           fabbisognoCp
         });
