@@ -244,9 +244,61 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
     return 1;
   };
 
+const estraiGiorniSettimana31 = (testo: string): Set<number> => {
+    const t = String(testo || '').toLowerCase();
+    const giorni = new Set<number>();
+    const completi: [number, RegExp][] = [
+      [1, /\bluned[iì]\b/i],
+      [2, /\bmarted[iì]\b/i],
+      [3, /\bmercoled[iì]\b/i],
+      [4, /\bgioved[iì]\b/i],
+      [5, /\bvenerd[iì]\b/i],
+      [6, /\bsabato\b/i],
+      [0, /\bdomenica\b/i],
+    ];
+    completi.forEach(([idx, rx]) => {
+      if (rx.test(t)) giorni.add(idx);
+    });
+    const abbrev: [number, RegExp][] = [
+      [1, /\blun\.?\b/i],
+      [2, /\bmar\.?\b/i],
+      [3, /\bmer\.?\b/i],
+      [4, /\bgio\.?\b/i],
+      [5, /\bven\.?\b/i],
+      [6, /\bsab\.?\b/i],
+      [0, /\bdom\.?\b/i],
+    ];
+    const parentesi = t.match(/\(([^)]+)\)/g) || [];
+    parentesi.forEach((bl) => {
+      abbrev.forEach(([idx, rx]) => {
+        if (rx.test(bl)) giorni.add(idx);
+      });
+    });
+    abbrev.forEach(([idx, rx]) => {
+      const rxC = new RegExp(`\\b(?:ogni|il|di|e|dal|al)\\s+${rx.source.replace(/^\\b/, '')}`, 'i');
+      if (rxC.test(t)) giorni.add(idx);
+    });
+    return giorni;
+  };
+
+  const contaGiorniSettimana31 = (targetDayIndices: Set<number>): number => {
+    if (!targetDayIndices || targetDayIndices.size === 0) return 0;
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    let count = 0;
+    for (let i = 0; i < 31; i++) {
+      const d = new Date(start);
+      d.setDate(start.getDate() + i);
+      if (targetDayIndices.has(d.getDay())) count++;
+    }
+    return count;
+  };
+
   const calcolaDoseFarmaco = (item: any) => {
     const nome = (item.n || '').trim();
     const nomeUpper = nome.toUpperCase();
+    const noteExtra = String(item.note || item.nt || item.posologia || '').trim();
+    const testoFreq = `${nome.toLowerCase()} ${noteExtra.toLowerCase()}`.trim();
     const qNum = parseQuantitaDose(item.q);
     const fr = (item.fr || '').toLowerCase();
 
@@ -261,25 +313,26 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
 
     // Terapie plurimensili / annuali (es. ENANTONE 1FL OGNI 3 MESI, ogni 4/6 mesi, trimestrale, ev >= 60)
     const isPluriMensile =
-      /ogni\s*(?:[2-9]|1[0-2])\s*mes[ei]|bimestr|trimestr|quadrimestr|semestr|annual|ogni\s*(?:60|90|120|180|365)\s*(?:gg|giorn)|1\s*(?:v\.?|volta)\s*(?:all['\s]*anno|\/anno)/i.test(nome) ||
+      /ogni\s*(?:[2-9]|1[0-2])\s*mes[ei]|bimestr|trimestr|quadrimestr|semestr|annual|ogni\s*(?:60|90|120|180|365)\s*(?:gg|giorn)|1\s*(?:v\.?|volta)\s*(?:all['\s]*anno|\/anno)/i.test(testoFreq) ||
       (typeof item.ev === 'number' && item.ev >= 60);
     if (isPluriMensile) {
       const isFialaOFlacone = /\d*\s*(?:fl|flac|fial|sir|siring)\b|fiale?|flacone?/i.test(nome);
       return { quantita_31gg: 1, unita: isFialaOFlacone ? 'fl' : 'cp' };
     }
 
-// Riconoscimento frequenza settimanale anche dai giorni della settimana
-    const isSettimanale = /settiman|1\s*v.*sett|ogni\s*7|luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|sabato|domenica/i.test(nome) || fr === 's1';
+    const giorniSettTesto = estraiGiorniSettimana31(testoFreq);
+    const isSettimanale = /settiman|1\s*v.*sett|ogni\s*7/i.test(testoFreq) || giorniSettTesto.size === 1 || fr === 's1';
 
     if (/dibase|colecalciferolo|vitamina\s*d/i.test(nome)) {
       if (/gtt|gocce/i.test(nome)) return { quantita_31gg: 1, unita: 'fl' };
+      if (giorniSettTesto.size > 0) return { quantita_31gg: contaGiorniSettimana31(giorniSettTesto), unita: 'fl' };
       if (isSettimanale) {
-        return { quantita_31gg: 4, unita: 'fl' };
+        return { quantita_31gg: contaGiorniSettimana31(new Set([1])), unita: 'fl' };
       }
-      if (/quindic|2\s*v.*mese|ogni\s*15/i.test(nome) || fr === 'm2') {
+      if (/quindic|2\s*v.*mese|ogni\s*15|ogni\s*2\s*sett/i.test(testoFreq) || fr === 'm2') {
         return { quantita_31gg: 2, unita: 'fl' };
       }
-      if (/mensil|1\s*v.*mese/i.test(nome) || fr === 'm1') {
+      if (/mensil|1\s*v.*mese/i.test(testoFreq) || fr === 'm1') {
         return { quantita_31gg: 1, unita: 'fl' };
       }
       return { quantita_31gg: 1, unita: 'fl' };
@@ -287,9 +340,10 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
 
     // Dobetin / B12 fiale intramuscolo
     if (/dobetin|cianocobalamina|vitamina\s*b12/i.test(nome)) {
-      if (isSettimanale) return { quantita_31gg: 4, unita: 'fiale' };
-      if (/quindic|2\s*v.*mese|ogni\s*15/i.test(nome) || fr === 'm2') return { quantita_31gg: 2, unita: 'fiale' };
-      if (/mensil|1\s*v.*mese/i.test(nome) || fr === 'm1') return { quantita_31gg: 1, unita: 'fiale' };
+      if (giorniSettTesto.size > 0) return { quantita_31gg: contaGiorniSettimana31(giorniSettTesto), unita: 'fiale' };
+      if (isSettimanale) return { quantita_31gg: contaGiorniSettimana31(new Set([1])), unita: 'fiale' };
+      if (/quindic|2\s*v.*mese|ogni\s*15|ogni\s*2\s*sett/i.test(testoFreq) || fr === 'm2') return { quantita_31gg: 2, unita: 'fiale' };
+      if (/mensil|1\s*v.*mese/i.test(testoFreq) || fr === 'm1') return { quantita_31gg: 1, unita: 'fiale' };
       return { quantita_31gg: 4, unita: 'fiale' };
     }
 
