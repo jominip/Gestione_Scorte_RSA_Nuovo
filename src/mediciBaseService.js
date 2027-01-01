@@ -468,13 +468,15 @@ function contaGiorniSettimanaNelPeriodo(targetDayIndices, giorniPeriodo) {
 export function estraiPazientiNonAccPerMedici(statoJson, giorniPeriodo = 31, medications = []) {
   if (!statoJson) return { medici: {}, totalePazienti: 0 };
 
-  // Pool scorte reali di struttura (TOT = PT + 1 + 2 + 3 + PL)
+  // Pool scorte reali di struttura al netto della riserva ACC (TOT - targ_acc)
   const scorteResidueMap = new Map();
   if (Array.isArray(medications)) {
     medications.forEach((m, idx) => {
       if (!m) return;
       const medKey = m.id !== undefined && m.id !== null ? String(m.id) : `idx_${idx}`;
-      scorteResidueMap.set(medKey, getGiacenzaTotaleMed(m));
+      const tot = getGiacenzaTotaleMed(m);
+      const riservaAcc = Math.max(0, Number(m.targ_acc) || 0);
+      scorteResidueMap.set(medKey, Math.max(0, tot - riservaAcc));
     });
   }
 
