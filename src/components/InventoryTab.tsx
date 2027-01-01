@@ -2595,7 +2595,12 @@ const handleMoveToNonInUso = async () => {
             </span>
           </button>
           <button
-            onClick={() => window.print()}
+            onClick={() => {
+              if (renderLimit < filtered.length) {
+                flushSync(() => setRenderLimit(filtered.length));
+              }
+              window.print();
+            }}
             className="btn-secondary whitespace-nowrap"
             title="Stampa la vista attuale o il controllo scorte"
           >
