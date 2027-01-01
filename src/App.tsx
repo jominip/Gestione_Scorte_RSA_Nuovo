@@ -74,6 +74,7 @@ function MainApp() {
   useEffect(() => {
     (async () => {
       setLoading(true);
+      void syncProntuarioDaCloud();
       await fetchMedications();
       setLoading(false);
     })();
@@ -81,7 +82,10 @@ function MainApp() {
 
   const handleRefresh = async () => {
     setRefreshing(true);
-    await fetchMedications();
+    await Promise.all([
+      fetchMedications(),
+      syncProntuarioDaCloud({ force: true }),
+    ]);
     setRefreshing(false);
   };
 
