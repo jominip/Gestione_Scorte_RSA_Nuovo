@@ -3529,6 +3529,8 @@ const handleMoveToNonInUso = async () => {
           } else {
             setAi(name);
           }
+          setProntuarioQuery('');
+          setProntuarioKeyForm('');
           setScannerOpen(false);
           setShowForm(true);
         }}
