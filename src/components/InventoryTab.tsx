@@ -1507,6 +1507,9 @@ const [sendingOrders, setSendingOrders] = useState<boolean>(false);
         qty_3: addField === 'qty_3' ? addQty : 0,
         qty_pl: addField === 'qty_pl' ? addQty : 0,
         category,
+        ...(category === 'farmaco' && prontuarioKeyForm
+          ? { prontuario_key: prontuarioKeyForm }
+          : {}),
         updated_at: new Date().toISOString(),
       });
       setAi('');
@@ -1514,6 +1517,8 @@ const [sendingOrders, setSendingOrders] = useState<boolean>(false);
       setCn('');
       setPackStr('1');
       setAddQtyStr('0');
+      setProntuarioQuery('');
+      setProntuarioKeyForm('');
       setShowForm(false);
     } catch (err) {
       console.error('Errore:', err);
