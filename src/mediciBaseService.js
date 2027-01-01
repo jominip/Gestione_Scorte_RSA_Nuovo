@@ -579,9 +579,13 @@ const farmaciOspite = [];
 
       // Match con Armadio Farmacia (Supabase) per leggere pezzi/confezione reali
       const matchArmadio = trovaFarmacoInArmadio(nomeCompletoFarmaco, medications);
-      const numPezziDb = matchArmadio?.med
+      const numPezziDbRaw = matchArmadio?.med
         ? Number(matchArmadio.med.pack_size || matchArmadio.med.pezzi_confezione || 0)
         : 0;
+      const numPezziDb =
+        numPezziDbRaw > 1
+          ? numPezziDbRaw
+          : getPackSizeDaProntuario(matchArmadio?.med);
 
       // Controllo se l'operatore ha impostato un override per questo farmaco
       const overridePack = trovaOverridePack(overrides, nomeCompletoFarmaco, chiaveNorm);
