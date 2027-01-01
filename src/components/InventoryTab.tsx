@@ -604,8 +604,261 @@ export default function InventoryTab({
     matchedCount: number;
   }>({ byId: {}, list: [], totalToOrder: 0, urgentCount: 0, matchedCount: 0 });
   const [showDaOrdinareModal, setShowDaOrdinareModal] = useState<boolean>(false);
-  const [sendingOrders, setSendingOrders] = useState<boolean>(false);
+const [sendingOrders, setSendingOrders] = useState<boolean>(false);
   const [orderActionMsg, setOrderActionMsg] = useState<string | null>(null);
+
+  // --- STATO INTEGRAZIONE PRONTUARIO UNICO (SOLA LETTURA DA APP 3) ---
+  const [prontuarioVersion, setProntuarioVersion] = useState(0);
+  const [prontuarioQuery, setProntuarioQuery] = useState('');
+  const [prontuarioKeyForm, setProntuarioKeyForm] = useState('');
+  const [showAllineaModal, setShowAllineaModal] = useState(false);
+  const [allineaSoloAnomalie, setAllineaSoloAnomalie] = useState(true);
+  const [allineaDrafts, setAllineaDrafts] = useState<
+    Record<
+      string,
+      {
+        active_ingredient: string;
+        dosage: string;
+        item_type: string;
+        commercial_name: string;
+        pack_size: string;
+        prontuario_key: string;
+      }
+    >
+  >({});
+  const [allineaSavingId, setAllineaSavingId] = useState<string | null>(null);
+  const [allineaFeedback, setAllineaFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (category !== 'farmaco') return;
+    return subscribeProntuario(() => {
+      setProntuarioVersion((v) => v + 1);
+    });
+  }, [category]);
+
+  const prontuarioSnapshot = useMemo(
+    () => getProntuarioSnapshot(),
+    [prontuarioVersion]
+  );
+
+  const risultatiProntuarioForm = useMemo(() => {
+    if (category !== 'farmaco' || !showForm) return [];
+    const q = prontuarioQuery.trim();
+    if (q.length < 3) return [];
+    return cercaVociProntuario(q, 10);
+  }, [category, showForm, prontuarioQuery, prontuarioVersion]);
+
+  const applicaVoceProntuarioForm = (
+    scheda: { schedaId: string; principioAttivo: string },
+    form?: FormulazioneProntuarioRsa
+  ) => {
+    setAi(scheda.principioAttivo);
+    setProntuarioKeyForm(scheda.schedaId);
+    if (form) {
+      if (form.dosaggio) setDos(form.dosaggio);
+      if (form.nomeCommerciale) setCn(form.nomeCommerciale);
+      if (form.tipo) {
+        const matchTipo = ITEM_TYPES.find(
+          (t: string) => t.toLowerCase() === form.tipo.trim().toLowerCase()
+        );
+        if (matchTipo) setType(matchTipo);
+      }
+      if (typeof form.packSize === 'number' && form.packSize > 0) {
+        setPackStr(String(Math.round(form.packSize)));
+      } else {
+        setPackStr('1');
+      }
+    }
+    setProntuarioQuery('');
+  };
+
+  const vociAllineaProntuario = useMemo(() => {
+    if (category !== 'farmaco') return [];
+    const schede = prontuarioSnapshot.schede;
+    const out: any[] = [];
+
+    for (const med of medications) {
+      if (!med || med.category !== 'farmaco' || med.hidden) continue;
+      const aiRaw = String(med.active_ingredient ?? '');
+      const dosRaw = String(med.dosage ?? '');
+      const cnRaw = String(med.commercial_name ?? '');
+      const aiClean = pulisciSegnapostoInv(aiRaw);
+      const dosClean = pulisciSegnapostoInv(dosRaw);
+      const cnClean = pulisciSegnapostoInv(cnRaw);
+
+      const dosaggioTronco = Boolean(
+        dosClean && REGEX_DOSAGGIO_TRONCO_INV.test(dosClean)
+      );
+      const dosaggioMancante = !dosClean;
+      const spaziAnomali =
+        /[\t\r\n]|\s{2,}/.test(aiRaw) ||
+        /[\t\r\n]|\s{2,}/.test(dosRaw) ||
+        /[\t\r\n]|\s{2,}/.test(cnRaw);
+
+      const scheda = trovaSchedaProntuarioPerMed(med, schede);
+      const formMatch =
+        dosClean && !dosaggioTronco
+          ? trovaFormulazioneProntuario({
+              prontuarioKey: med.prontuario_key,
+              principioAttivo: aiClean,
+              nomeCommerciale: cnClean,
+              dosaggio: dosClean,
+              itemType: med.item_type || '',
+            })
+          : null;
+
+      const chiaveMancante = Boolean(scheda && med.prontuario_key !== scheda.id);
+      const packDaAllineare = Boolean(
+        formMatch?.packSize &&
+          formMatch.packSize > 1 &&
+          Number(med.pack_size || 0) <= 1
+      );
+      const nomeDaAllineare = Boolean(
+        scheda &&
+          compattaChiaveProntuario(aiClean) !==
+            compattaChiaveProntuario(scheda.principioAttivo)
+      );
+
+      const eAnomalia =
+        dosaggioTronco || dosaggioMancante || spaziAnomali || packDaAllineare;
+      const haProposta = eAnomalia || chiaveMancante || nomeDaAllineare;
+      if (!haProposta) continue;
+
+      const priorita = dosaggioTronco
+        ? 0
+        : dosaggioMancante
+        ? 1
+        : spaziAnomali
+        ? 2
+        : packDaAllineare
+        ? 3
+        : 4;
+
+      out.push({
+        med,
+        aiClean,
+        dosClean,
+        cnClean,
+        dosaggioTronco,
+        dosaggioMancante,
+        spaziAnomali,
+        packDaAllineare,
+        chiaveMancante,
+        nomeDaAllineare,
+        eAnomalia,
+        scheda,
+        formMatch,
+        priorita,
+      });
+    }
+
+    out.sort((a, b) => {
+      if (a.priorita !== b.priorita) return a.priorita - b.priorita;
+      return String(a.med.active_ingredient || '').localeCompare(
+        String(b.med.active_ingredient || ''),
+        'it'
+      );
+    });
+    return out;
+  }, [category, medications, prontuarioSnapshot.schede]);
+
+  const countAnomalieAllinea = useMemo(
+    () => vociAllineaProntuario.filter((v) => v.eAnomalia).length,
+    [vociAllineaProntuario]
+  );
+
+  const getAllineaDraft = (item: any) => {
+    const id = String(item.med.id);
+    if (allineaDrafts[id]) return allineaDrafts[id];
+    const aiDefault =
+      item.scheda?.principioAttivo || item.aiClean.replace(/\s+/g, ' ').trim();
+    const dosDefault =
+      item.formMatch?.formulazione?.dosaggio ||
+      item.dosClean.replace(/\s+/g, ' ').trim();
+    const tipoDefault =
+      item.formMatch?.itemTypeCanonico || item.med.item_type || 'Compresse';
+    const cnDefault =
+      item.cnClean.replace(/\s+/g, ' ').trim() ||
+      item.formMatch?.formulazione?.nomeCommerciale ||
+      '';
+    const packDefault =
+      item.formMatch?.packSize && item.formMatch.packSize > 1
+        ? String(Math.round(item.formMatch.packSize))
+        : String(item.med.pack_size || 1);
+    return {
+      active_ingredient: aiDefault,
+      dosage: dosDefault,
+      item_type: tipoDefault,
+      commercial_name: cnDefault,
+      pack_size: packDefault,
+      prontuario_key: item.scheda?.id || item.med.prontuario_key || '',
+    };
+  };
+
+  const aggiornaAllineaDraft = (
+    item: any,
+    patch: Partial<{
+      active_ingredient: string;
+      dosage: string;
+      item_type: string;
+      commercial_name: string;
+      pack_size: string;
+      prontuario_key: string;
+    }>
+  ) => {
+    const id = String(item.med.id);
+    const base = getAllineaDraft(item);
+    setAllineaDrafts((prev) => ({
+      ...prev,
+      [id]: { ...base, ...patch },
+    }));
+  };
+
+  const applicaAllineamentoSingolo = async (item: any) => {
+    const id = String(item.med.id);
+    const draft = getAllineaDraft(item);
+    const aiFinale = draft.active_ingredient.trim();
+    const dosFinale = draft.dosage.trim();
+    if (!aiFinale) {
+      setAllineaFeedback('Principio attivo obbligatorio.');
+      return;
+    }
+    if (dosFinale && REGEX_DOSAGGIO_TRONCO_INV.test(dosFinale)) {
+      setAllineaFeedback(
+        `"${aiFinale}": il dosaggio "${dosFinale}" è ancora tronco. Completalo prima di salvare.`
+      );
+      return;
+    }
+    const packNum = parseInt(draft.pack_size, 10);
+    const finalPack = isNaN(packNum) || packNum < 1 ? 1 : packNum;
+
+    try {
+      setAllineaSavingId(id);
+      setAllineaFeedback(null);
+      await onUpdate(id, {
+        active_ingredient: aiFinale,
+        dosage: dosFinale || '—',
+        item_type: draft.item_type || item.med.item_type || 'Compresse',
+        commercial_name: draft.commercial_name.trim() || '—',
+        pack_size: finalPack,
+        ...(draft.prontuario_key
+          ? { prontuario_key: draft.prontuario_key }
+          : {}),
+        updated_at: new Date().toISOString(),
+      });
+      setAllineaDrafts((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+      setAllineaFeedback(`Allineato "${aiFinale}" (${dosFinale || '—'}) senza modificare giacenze né lotti.`);
+    } catch (err) {
+      console.error('Errore allineamento Prontuario:', err);
+      setAllineaFeedback('Salvataggio non riuscito. Riprova.');
+    } finally {
+      setAllineaSavingId(null);
+    }
+  };
 
   useEffect(() => {
     if (category !== 'farmaco') return;
@@ -636,7 +889,7 @@ export default function InventoryTab({
 
     checkDistribuzione();
     return () => { isMounted = false; };
-  }, [category, medications]);
+  }, [category, medications, prontuarioVersion]);
 
   const loadLotti = async () => {
     if (category !== 'farmaco') return;
