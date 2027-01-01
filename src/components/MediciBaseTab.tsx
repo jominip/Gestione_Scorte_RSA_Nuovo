@@ -3,10 +3,16 @@ import React, { useState, useEffect } from 'react';
 import { caricaStatoTerapie } from '../statoService';
 import { estraiPazientiNonAccPerMedici } from '../mediciBaseService';
 import { esportaExcelMedico } from '../lib/mediciBaseExcel';
+import { supabase, type Medication } from '../lib/supabase';
 
-export const MediciBaseTab: React.FC = () => {
+interface MediciBaseTabProps {
+  medications?: Medication[];
+}
+
+export const MediciBaseTab: React.FC<MediciBaseTabProps> = ({ medications: medicationsProp = [] }) => {
   const [loading, setLoading] = useState(true);
   const [statoData, setStatoData] = useState<any>(null);
+  const [medications, setMedications] = useState<Medication[]>(medicationsProp);
   const [giorni, setGiorni] = useState<number>(31); // 31 = 1 mese, 62 = 2 mesi
   const [bannerMsg, setBannerMsg] = useState<{ text: string; type: 'error' | 'success' } | null>(null);
 
@@ -17,7 +23,25 @@ export const MediciBaseTab: React.FC = () => {
   const caricaDatiStato = async () => {
     setLoading(true);
     setBannerMsg(null);
-    const res = await caricaStatoTerapie();
+
+    const [res, medsRes] = await Promise.all([
+      caricaStatoTerapie(),
+      supabase.from('medications').select('*'),
+    ]);
+
+    if (medsRes.error) {
+      if (medicationsProp.length > 0) {
+        setMedications(medicationsProp);
+      } else {
+        setBannerMsg({
+          text: 'Attenzione: impossibile caricare le giacenze dell’armadio da Supabase.',
+          type: 'error',
+        });
+      }
+    } else {
+      setMedications((medsRes.data || []) as Medication[]);
+    }
+
     if (res.success && res.data && res.data.length > 0) {
       setStatoData(res.data[0]);
     } else {
@@ -26,7 +50,9 @@ export const MediciBaseTab: React.FC = () => {
     setLoading(false);
   };
 
-  const risultato = statoData ? estraiPazientiNonAccPerMedici(statoData, giorni) : { medici: {}, totalePazienti: 0 };
+  const risultato = statoData
+    ? estraiPazientiNonAccPerMedici(statoData, giorni, medications)
+    : { medici: {}, totalePazienti: 0 };
   const listaMedici = Object.values(risultato.medici) as any[];
 
   return (
