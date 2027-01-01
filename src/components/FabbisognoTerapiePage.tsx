@@ -390,7 +390,13 @@ if (fr === 'm1' || /1\s*volta\s*al\s*mese/i.test(nome)) {
     setErrorMsg(null);
 
     try {
-      const res = await caricaStatoTerapie();
+      const [res, medsRes] = await Promise.all([
+        caricaStatoTerapie(),
+        supabase.from('medications').select('*'),
+      ]);
+      if (!medsRes.error && Array.isArray(medsRes.data)) {
+        setLiveMedications(medsRes.data);
+      }
 
       if (!res.success) {
         setErrorMsg("Impossibile caricare i dati: " + (res.error || 'Errore sconosciuto'));
