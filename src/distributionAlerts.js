@@ -727,8 +727,7 @@ export function estraiTerapieDaAppwrite(resData) {
 export function calcolaDistribuzionePianiCompleta(medications = [], resData = null) {
   if (!resData) return { avvisiQuindicinali: [], avvisiMensili: [], totaleAvvisi: 0 };
 
-  const terapieEstratte = estraiTerapieDaAppwrite(resData);
-  const fabbisogno = calcolaFabbisognoDaTerapie(terapieEstratte);
+  const fabbisogno = getFabbisognoCached(resData);
 
   const oggi = new Date();
   const giorno = oggi.getDate();
@@ -744,7 +743,8 @@ export function calcolaDistribuzionePianiCompleta(medications = [], resData = nu
   const avvisiQuindicinali = [];
   const avvisiMensili = [];
 
-const vociFabbisogno = Object.entries(fabbisogno);
+  const vociMeta = preparaVociFabbisognoMeta(fabbisogno);
+  const gruppiMeta = getGruppiSinonimoMeta();
   const manualOverrides = leggiManualOverrides();
 
   const getPackSizeSicuro = (med, unita) => getPackSizePerArmadio(med, unita, manualOverrides);
@@ -762,31 +762,27 @@ const vociFabbisogno = Object.entries(fabbisogno);
       ? new RegExp(`(^|[^0-9.])${escapeRx(dosClean)}(?![0-9/])`, 'i')
       : null;
 
-    const tokensPa = estraiTokensNome(med.active_ingredient);
-    const tokensNc = estraiTokensNome(ncRaw);
+    const tokensPa4 = estraiTokensNome(med.active_ingredient).filter((t) => t.length >= 4);
+    const tokensNc4 = estraiTokensNome(ncRaw).filter((t) => t.length >= 4);
     const medPaRaw = String(med.active_ingredient || '');
     const medHaFormaCombinata =
       medPaRaw.includes('+') ||
       testoSembraCombinato(medPaRaw) ||
       testoSembraCombinato(ncRaw);
+    const gruppiMed = preparaGruppiSinonimoPerMed(med, gruppiMeta);
 
-    const corrispondenze = vociFabbisogno.filter(([chiave]) => {
-      const ch = chiave.toUpperCase();
-      const chLow = chiave.toLowerCase();
-      const chiaveCombinata = chLow.includes('+') || testoSembraCombinato(chLow);
-      const matchSinonimo = matchSinonimoAlert(med, chLow);
-      if (chiaveCombinata && !medHaFormaCombinata && !matchSinonimo) {
-        return false;
+    const corrispondenze = vociMeta.filter((v) => {
+      if (dosRegex && !dosRegex.test(v.chDosNorm)) return false;
+      if (v.chiaveCombinata && !medHaFormaCombinata) {
+        return matchGruppiPrecalcolati(gruppiMed, v.chLow, v.chiaveCombinata);
       }
-      const matchNome =
-        (nc && nc.length > 2 && ch.includes(nc)) ||
-        (pa && pa.length > 2 && ch.includes(pa)) ||
-        tokensNc.some((t) => t.length >= 4 && chLow.includes(t)) ||
-        tokensPa.some((t) => t.length >= 4 && chLow.includes(t)) ||
-        matchSinonimo;
-      if (!matchNome) return false;
-      if (dosRegex) return dosRegex.test(normDosaggioConfronto(chLow));
-      return true;
+      return (
+        (nc && nc.length > 2 && v.chUp.includes(nc)) ||
+        (pa && pa.length > 2 && v.chUp.includes(pa)) ||
+        tokensNc4.some((t) => v.chLow.includes(t)) ||
+        tokensPa4.some((t) => v.chLow.includes(t)) ||
+        matchGruppiPrecalcolati(gruppiMed, v.chLow, v.chiaveCombinata)
+      );
     });
 
     if (corrispondenze.length === 0) return;
@@ -796,7 +792,7 @@ const vociFabbisogno = Object.entries(fabbisogno);
     let unitaRilevata = 'cp';
     const pianiSommati = { PT: 0, '1': 0, '2': 0, '3': 0 };
 
-    corrispondenze.forEach(([, val]) => {
+    corrispondenze.forEach(({ val }) => {
       consumoTotale31gg += (val.fabbisognoTotale || 0);
       if (val.unita) unitaRilevata = val.unita;
       pianiSommati.PT += (val.piani?.PT || 0);
