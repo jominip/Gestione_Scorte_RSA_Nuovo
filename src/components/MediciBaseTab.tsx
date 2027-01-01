@@ -182,7 +182,7 @@ export const MediciBaseTab: React.FC<MediciBaseTabProps> = ({ medications: medic
                   Verifica Calcoli — {verificaMedico.medico}
                 </h2>
                 <p className="text-xs text-gray-600">
-                  Periodo selezionato: {giorni === 31 ? '1 Mese (31 giorni)' : '2 Mesi (62 giorni)'} · Confronto consumo terapie vs giacenza totale struttura
+                  Periodo: {giorni === 31 ? '1 Mese (31 giorni)' : '2 Mesi (62 giorni)'} · Giacenza libera calcolata al netto della Riserva ACC (TOT − targ_acc)
                 </p>
               </div>
               <button
