@@ -1616,13 +1616,24 @@ useEffect(() => {
 
   const displayName = (key: string) => sezioniDb[key]?.nome || key;
 
-  const allSectionKeys = [
-    ...PRONTUARIO_CATEGORIZZATO.map((g) => g.section),
-    ...Object.keys(sezioniDb)
-      .filter((k) => sezioniDb[k].custom)
-      .sort((a, b) => (sezioniDb[a].ordine ?? 0) - (sezioniDb[b].ordine ?? 0)),
-    'ALTRI PRESIDI',
-  ];
+  const allSectionKeys = useMemo(
+    () => [
+      ...PRONTUARIO_CATEGORIZZATO.map((g) => g.section),
+      ...Object.keys(sezioniDb)
+        .filter((k) => sezioniDb[k].custom)
+        .sort((a, b) => (sezioniDb[a].ordine ?? 0) - (sezioniDb[b].ordine ?? 0)),
+      'ALTRI PRESIDI',
+    ],
+    [sezioniDb]
+  );
+
+  const sectionOptions = useMemo(
+    () =>
+      category === 'presidio'
+        ? allSectionKeys.map((s) => ({ key: s, label: sezioniDb[s]?.nome || s }))
+        : undefined,
+    [category, allSectionKeys, sezioniDb]
+  );
 
   const nameTaken = (nome: string, exceptKey?: string) =>
     Array.from(new Set([...allSectionKeys, ...Object.keys(sezioniDb)])).some(
