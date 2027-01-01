@@ -225,6 +225,7 @@ export const MediciBaseTab: React.FC<MediciBaseTabProps> = ({ medications: medic
                             const giac = f.giacenzaArmadio ?? 0;
                             const risAcc = f.riservaAcc ?? 0;
                             const libera = f.giacenzaLibera ?? Math.max(0, giac - risAcc);
+                            const disp = f.disponibileOspite ?? libera;
                             const netto = f.scatole ?? 0;
                             return (
                               <tr key={fIdx} className="hover:bg-gray-50">
@@ -234,7 +235,14 @@ export const MediciBaseTab: React.FC<MediciBaseTabProps> = ({ medications: medic
                                 <td className="px-3 py-2 text-center font-semibold text-gray-800">{lordo}</td>
                                 <td className="px-3 py-2 text-center font-semibold text-blue-700">{giac}</td>
                                 <td className="px-3 py-2 text-center font-semibold text-teal-700">{risAcc}</td>
-                                <td className="px-3 py-2 text-center font-semibold text-indigo-700">{libera}</td>
+                                <td className="px-3 py-2 text-center">
+                                  <div className="font-semibold text-indigo-700">{disp}</div>
+                                  {disp < libera && (
+                                    <div className="text-[10px] text-gray-500 font-normal">
+                                      su {libera} ({libera - disp} già ass.)
+                                    </div>
+                                  )}
+                                </td>
                                 <td className="px-3 py-2 text-center">
                                   <span
                                     className={`inline-block px-2 py-0.5 rounded font-bold ${
