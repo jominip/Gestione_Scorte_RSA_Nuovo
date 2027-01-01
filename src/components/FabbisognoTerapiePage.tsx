@@ -370,10 +370,6 @@ if (/clexane|enoxaparina|seledie|fraxiparina|innohep/i.test(nome)) {
       const cerGiorno = qNum > 2 ? 1 : (qNum || 1);
       return { quantita_31gg: cerGiorno * 31, unita: 'cer' };
     }
-      // 3. Cerotti giornalieri (Rivastigmina/Exelon, Nitroglicerina/Deponit/Epinitril): 1 al giorno (max 2)
-      const cerGiorno = qNum > 2 ? 1 : (qNum || 1);
-      return { quantita_31gg: cerGiorno * 31, unita: 'cer' };
-    }
 
     // Lattulosio sciroppo (Prontuario: flacone 200 ml)
     if (/lattulosio|lattulac|portolac|duphalac|laevolac/i.test(nome) && !/bust|sachet|polv/i.test(nome)) {
