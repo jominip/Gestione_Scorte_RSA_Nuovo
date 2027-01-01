@@ -886,6 +886,8 @@ export const getGruppiSinonimiUnificati = (
 const trovaMiglioreScheda = (
   criteri: CriteriTrovaFormulazione
 ): SchedaProntuarioRsa | null => {
+  assicuraIndiciProntuario();
+
   if (criteri.prontuarioKey) {
     const diretta = getSchedaProntuarioById(criteri.prontuarioKey);
     if (diretta) return diretta;
@@ -898,12 +900,7 @@ const trovaMiglioreScheda = (
 
   const paComp = compattaChiaveProntuario(pa.replace(/\([^)]*\)/g, '').trim());
   if (paComp.length >= 3) {
-    const esatta = statoSchede.find(
-      (s) =>
-        compattaChiaveProntuario(
-          s.principioAttivo.replace(/\([^)]*\)/g, '').trim()
-        ) === paComp
-    );
+    const esatta = schedaByPaBaseCompMap.get(paComp);
     if (esatta) return esatta;
   }
 
@@ -919,42 +916,36 @@ const trovaMiglioreScheda = (
   let migliore: SchedaProntuarioRsa | null = null;
   let migliorScore = 0;
 
-  for (const scheda of statoSchede) {
-    if (sembraCombinato && !scheda.principioAttivo.includes('+')) {
+  for (const meta of schedeMetaList) {
+    if (sembraCombinato && !meta.isCombinata) {
       continue;
     }
 
     let score = 0;
-    const princBase = scheda.principioAttivo.replace(/\([^)]*\)/g, '').trim();
 
-    if (scheda.principioAttivo.includes('+')) {
-      const parti = princBase
-        .split('+')
-        .map((p) => normalizzaAlias(p))
-        .filter((p) => p.length >= 3);
+    if (meta.isCombinata) {
       if (
-        parti.length >= 2 &&
-        parti.every((p) => terminePresenteInTesto(p, low, comp))
+        meta.partiCombinate.length >= 2 &&
+        meta.partiCombinate.every((p) => matchTermineCompilato(p, low, comp))
       ) {
         score += 140;
       }
-    } else if (terminePresenteInTesto(princBase, low, comp)) {
+    } else if (matchTermineCompilato(meta.princTerm, low, comp)) {
       score += 90;
     }
 
     const matchAliasEsatto =
-      ncComp.length >= 3 &&
-      scheda.alias.some((a) => compattaChiaveProntuario(a) === ncComp);
+      ncComp.length >= 3 && meta.aliasCompSet.has(ncComp);
     const matchAlias =
       matchAliasEsatto ||
-      scheda.alias.some((a) => terminePresenteInTesto(a, low, comp));
+      meta.aliasTerms.some((t) => matchTermineCompilato(t, low, comp));
     if (matchAlias) {
       score += matchAliasEsatto ? 155 : 40;
     }
 
     if (score > migliorScore) {
       migliorScore = score;
-      migliore = scheda;
+      migliore = meta.scheda;
     }
   }
 
@@ -964,7 +955,7 @@ const trovaMiglioreScheda = (
 export const trovaFormulazioneProntuario = (
   criteri: CriteriTrovaFormulazione
 ): RisultatoFormulazioneProntuario | null => {
-  assicuraInizializzazioneCache();
+  assicuraIndiciProntuario();
   if (statoSchede.length === 0) return null;
 
   const dosRaw = String(criteri.dosaggio || '').trim();
@@ -974,55 +965,80 @@ export const trovaFormulazioneProntuario = (
   const dosNorm = normalizzaDosaggioConfronto(dosRaw);
   if (!dosNorm) return null;
 
-  const scheda = trovaMiglioreScheda(criteri);
-  if (!scheda || !Array.isArray(scheda.formulazioni) || scheda.formulazioni.length === 0) {
-    return null;
+  const cacheKey = [
+    String(criteri.prontuarioKey || '').trim(),
+    String(criteri.principioAttivo || '').trim(),
+    String(criteri.nomeCommerciale || '').trim(),
+    dosNorm,
+    String(criteri.itemType || '').trim(),
+  ].join('\u0001');
+
+  if (formulazioneCache.has(cacheKey)) {
+    return formulazioneCache.get(cacheKey) ?? null;
   }
 
-  const formaRichiesta = rilevaCategoriaForma(criteri.itemType || '');
-  const ncComp = compattaChiaveProntuario(criteri.nomeCommerciale || '');
+  const calcola = (): RisultatoFormulazioneProntuario | null => {
+    const scheda = trovaMiglioreScheda(criteri);
+    if (
+      !scheda ||
+      !Array.isArray(scheda.formulazioni) ||
+      scheda.formulazioni.length === 0
+    ) {
+      return null;
+    }
 
-  const compatibili = scheda.formulazioni.filter((f) => {
-    const fDosRaw = String(f.dosaggio || '').trim();
-    if (!fDosRaw || REGEX_DOSAGGIO_TRONCO.test(fDosRaw)) return false;
-    if (normalizzaDosaggioConfronto(fDosRaw) !== dosNorm) return false;
+    const formaRichiesta = rilevaCategoriaForma(criteri.itemType || '');
+    const ncComp = compattaChiaveProntuario(criteri.nomeCommerciale || '');
 
-    const formaForm = rilevaCategoriaForma(f.tipo || '');
-    if (!formeCompatibili(formaRichiesta, formaForm)) return false;
-    return true;
-  });
+    const compatibili = scheda.formulazioni.filter((f) => {
+      const fDosRaw = String(f.dosaggio || '').trim();
+      if (!fDosRaw || REGEX_DOSAGGIO_TRONCO.test(fDosRaw)) return false;
+      if (normalizzaDosaggioConfronto(fDosRaw) !== dosNorm) return false;
 
-  if (compatibili.length === 0) return null;
+      const formaForm = rilevaCategoriaForma(f.tipo || '');
+      if (!formeCompatibili(formaRichiesta, formaForm)) return false;
+      return true;
+    });
 
-  let scelta: FormulazioneProntuarioRsa | null = null;
-  if (ncComp.length >= 3) {
-    scelta =
-      compatibili.find(
-        (f) => compattaChiaveProntuario(f.nomeCommerciale) === ncComp
-      ) || null;
-  }
+    if (compatibili.length === 0) return null;
 
-  if (!scelta) {
-    if (compatibili.length === 1) {
-      scelta = compatibili[0];
-    } else {
-      const packSizesDistinti = new Set(
-        compatibili.map((f) => f.packSize ?? 'none')
-      );
-      if (packSizesDistinti.size === 1) {
+    let scelta: FormulazioneProntuarioRsa | null = null;
+    if (ncComp.length >= 3) {
+      scelta =
+        compatibili.find(
+          (f) => compattaChiaveProntuario(f.nomeCommerciale) === ncComp
+        ) || null;
+    }
+
+    if (!scelta) {
+      if (compatibili.length === 1) {
         scelta = compatibili[0];
       } else {
-        return null;
+        const packSizesDistinti = new Set(
+          compatibili.map((f) => f.packSize ?? 'none')
+        );
+        if (packSizesDistinti.size === 1) {
+          scelta = compatibili[0];
+        } else {
+          return null;
+        }
       }
     }
-  }
 
-  return {
-    schedaId: scheda.id,
-    principioAttivo: scheda.principioAttivo,
-    formulazione: scelta,
-    itemTypeCanonico: normalizzaItemTypeCanonico(scelta.tipo),
-    ...(scelta.packSize !== undefined ? { packSize: scelta.packSize } : {}),
-    ...(scelta.dicituraApp1 ? { dicituraApp1: scelta.dicituraApp1 } : {}),
+    return {
+      schedaId: scheda.id,
+      principioAttivo: scheda.principioAttivo,
+      formulazione: scelta,
+      itemTypeCanonico: normalizzaItemTypeCanonico(scelta.tipo),
+      ...(scelta.packSize !== undefined ? { packSize: scelta.packSize } : {}),
+      ...(scelta.dicituraApp1 ? { dicituraApp1: scelta.dicituraApp1 } : {}),
+    };
   };
+
+  const risultato = calcola();
+  if (formulazioneCache.size >= FORMULAZIONE_CACHE_MAX) {
+    formulazioneCache.clear();
+  }
+  formulazioneCache.set(cacheKey, risultato);
+  return risultato;
 };
