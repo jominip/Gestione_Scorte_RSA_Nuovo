@@ -987,6 +987,8 @@ const isBandaEsclusa = (bItem: any) => {
                                   <th className="px-3 py-2 text-center">Pz / Scat</th>
                                   <th className="px-3 py-2 text-center">Fabb. Lordo</th>
                                   <th className="px-3 py-2 text-center">Giacenza TOT</th>
+                                  <th className="px-3 py-2 text-center">Riserva ACC</th>
+                                  <th className="px-3 py-2 text-center">Libera Non-ACC</th>
                                   <th className="px-3 py-2 text-center">Da Richiedere</th>
                                 </tr>
                               </thead>
@@ -994,6 +996,8 @@ const isBandaEsclusa = (bItem: any) => {
                                 {paz.farmaci.map((f: any, fIdx: number) => {
                                   const lordo = f.scatoleLorde ?? f.scatole ?? 0;
                                   const giac = f.giacenzaArmadio ?? 0;
+                                  const risAcc = f.riservaAcc ?? 0;
+                                  const libera = f.giacenzaLibera ?? Math.max(0, giac - risAcc);
                                   const netto = f.scatole ?? 0;
                                   return (
                                     <tr key={fIdx} className="hover:bg-slate-50">
@@ -1002,6 +1006,8 @@ const isBandaEsclusa = (bItem: any) => {
                                       <td className="px-3 py-2 text-center text-slate-700">{f.packSize ?? '—'}</td>
                                       <td className="px-3 py-2 text-center font-semibold text-slate-800">{lordo}</td>
                                       <td className="px-3 py-2 text-center font-semibold text-blue-700">{giac}</td>
+                                      <td className="px-3 py-2 text-center font-semibold text-teal-700">{risAcc}</td>
+                                      <td className="px-3 py-2 text-center font-semibold text-indigo-700">{libera}</td>
                                       <td className="px-3 py-2 text-center">
                                         <span
                                           className={`inline-block px-2 py-0.5 rounded font-bold ${
