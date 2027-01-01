@@ -1090,6 +1090,7 @@ export default function InventoryTab({
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState('');
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
   const [showHidden, setShowHidden] = useState(false);
   const [showLowOnly, setShowLowOnly] = useState(false);
   const [showAltreOnly, setShowAltreOnly] = useState(false);
