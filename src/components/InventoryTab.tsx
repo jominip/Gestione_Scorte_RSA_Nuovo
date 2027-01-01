@@ -3513,7 +3513,283 @@ const handleMoveToNonInUso = async () => {
           </div>
         </div>
       )}
-            <ScannerModal
+            {showAllineaModal && category === 'farmaco' && (() => {
+        const listaVisibile = allineaSoloAnomalie
+          ? vociAllineaProntuario.filter((v) => v.eAnomalia)
+          : vociAllineaProntuario;
+
+        return (
+          <div className="no-print fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl shadow-2xl max-w-5xl w-full p-6 space-y-4 max-h-[88vh] flex flex-col border border-slate-200">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-3">
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">
+                    Allinea Farmaci da Prontuario Unico
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Prontuario: <span className="font-semibold text-slate-700">{prontuarioSnapshot.schede.length} PA</span> ({prontuarioSnapshot.fonte}) · Ogni modifica aggiorna <b>solo l&apos;anagrafica</b> e lascia intatti <b>giacenze, target e lotti</b>.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void syncProntuarioDaCloud({ force: true })}
+                    className="btn-secondary text-xs py-1 px-2.5"
+                  >
+                    Aggiorna Prontuario
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowAllineaModal(false)}
+                    className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAllineaSoloAnomalie(true)}
+                    className={`px-2.5 py-1 rounded-lg font-bold border ${
+                      allineaSoloAnomalie
+                        ? 'bg-indigo-600 text-white border-indigo-600'
+                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                    }`}
+                  >
+                    Solo anomalie / pack ({countAnomalieAllinea})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAllineaSoloAnomalie(false)}
+                    className={`px-2.5 py-1 rounded-lg font-bold border ${
+                      !allineaSoloAnomalie
+                        ? 'bg-indigo-600 text-white border-indigo-600'
+                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                    }`}
+                  >
+                    Tutti da collegare ({vociAllineaProntuario.length})
+                  </button>
+                </div>
+                {allineaFeedback && (
+                  <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1 font-semibold">
+                    {allineaFeedback}
+                  </span>
+                )}
+              </div>
+
+              <div className="overflow-auto flex-1 border border-slate-200 rounded-xl divide-y divide-slate-100">
+                {listaVisibile.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-slate-500">
+                    {prontuarioSnapshot.schede.length === 0
+                      ? 'Prontuario Unico non ancora sincronizzato. Premi "Aggiorna Prontuario".'
+                      : 'Nessuna voce da allineare in questo filtro.'}
+                  </div>
+                ) : (
+                  listaVisibile.map((item) => {
+                    const draft = getAllineaDraft(item);
+                    const id = String(item.med.id);
+                    const formulazioniScheda: FormulazioneProntuarioRsa[] =
+                      item.scheda?.formulazioni || [];
+
+                    return (
+                      <div key={id} className="p-3 space-y-2 hover:bg-slate-50/70">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="text-xs">
+                            <span className="font-bold text-slate-900">
+                              Attuale: {item.aiClean || '—'}
+                            </span>
+                            <span className="text-slate-500">
+                              {' '}· {item.dosClean || 'senza dosaggio'} · {item.med.item_type || '—'} · {item.cnClean || '—'} · {item.med.pack_size || 1} pz
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1">
+                            {item.dosaggioTronco && (
+                              <span className="bg-rose-100 text-rose-800 px-1.5 py-0.5 rounded text-[10px] font-bold">
+                                Dosaggio tronco
+                              </span>
+                            )}
+                            {item.dosaggioMancante && (
+                              <span className="bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded text-[10px] font-bold">
+                                Dosaggio mancante
+                              </span>
+                            )}
+                            {item.spaziAnomali && (
+                              <span className="bg-sky-100 text-sky-800 px-1.5 py-0.5 rounded text-[10px] font-bold">
+                                Spazi anomali
+                              </span>
+                            )}
+                            {item.packDaAllineare && (
+                              <span className="bg-indigo-100 text-indigo-800 px-1.5 py-0.5 rounded text-[10px] font-bold">
+                                Pack da Prontuario
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {formulazioniScheda.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span className="text-[10px] font-semibold text-slate-500 mr-1">
+                              Formulazioni Prontuario:
+                            </span>
+                            {formulazioniScheda.map((f) => (
+                              <button
+                                key={f.id}
+                                type="button"
+                                onClick={() => {
+                                  const matchTipo = ITEM_TYPES.find(
+                                    (t: string) =>
+                                      t.toLowerCase() ===
+                                      String(f.tipo || '').trim().toLowerCase()
+                                  );
+                                  aggiornaAllineaDraft(item, {
+                                    active_ingredient:
+                                      item.scheda?.principioAttivo ||
+                                      draft.active_ingredient,
+                                    dosage: f.dosaggio || draft.dosage,
+                                    item_type: matchTipo || draft.item_type,
+                                    commercial_name:
+                                      f.nomeCommerciale || draft.commercial_name,
+                                    pack_size:
+                                      f.packSize && f.packSize > 0
+                                        ? String(Math.round(f.packSize))
+                                        : draft.pack_size,
+                                    prontuario_key:
+                                      item.scheda?.id || draft.prontuario_key,
+                                  });
+                                }}
+                                className="text-[10px] font-semibold bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-200 rounded px-1.5 py-0.5"
+                              >
+                                {[
+                                  f.nomeCommerciale || '—',
+                                  f.dosaggio,
+                                  f.tipo,
+                                  f.packSize ? `${f.packSize} pz` : '',
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                          <div className="sm:col-span-3">
+                            <label className="block text-[10px] font-semibold text-slate-500">
+                              Principio attivo (Dopo)
+                            </label>
+                            <input
+                              type="text"
+                              value={draft.active_ingredient}
+                              onChange={(e) =>
+                                aggiornaAllineaDraft(item, {
+                                  active_ingredient: e.target.value,
+                                })
+                              }
+                              className="input py-1 text-xs"
+                            />
+                          </div>
+                          <div className="sm:col-span-2">
+                            <label className="block text-[10px] font-semibold text-slate-500">
+                              Dosaggio
+                            </label>
+                            <input
+                              type="text"
+                              value={draft.dosage}
+                              onChange={(e) =>
+                                aggiornaAllineaDraft(item, {
+                                  dosage: e.target.value,
+                                })
+                              }
+                              className="input py-1 text-xs"
+                              placeholder="Es. 20+12,5mg"
+                            />
+                          </div>
+                          <div className="sm:col-span-2">
+                            <label className="block text-[10px] font-semibold text-slate-500">
+                              Tipo
+                            </label>
+                            <select
+                              value={draft.item_type}
+                              onChange={(e) =>
+                                aggiornaAllineaDraft(item, {
+                                  item_type: e.target.value,
+                                })
+                              }
+                              className="input py-1 text-xs"
+                            >
+                              {ITEM_TYPES.map((t: string) => (
+                                <option key={t} value={t}>
+                                  {t}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="sm:col-span-2">
+                            <label className="block text-[10px] font-semibold text-slate-500">
+                              Nome comm.
+                            </label>
+                            <input
+                              type="text"
+                              value={draft.commercial_name}
+                              onChange={(e) =>
+                                aggiornaAllineaDraft(item, {
+                                  commercial_name: e.target.value,
+                                })
+                              }
+                              className="input py-1 text-xs"
+                            />
+                          </div>
+                          <div className="sm:col-span-1">
+                            <label className="block text-[10px] font-semibold text-slate-500">
+                              Pz/sc
+                            </label>
+                            <input
+                              type="number"
+                              min="1"
+                              value={draft.pack_size}
+                              onChange={(e) =>
+                                aggiornaAllineaDraft(item, {
+                                  pack_size: e.target.value,
+                                })
+                              }
+                              className="input py-1 text-xs text-center"
+                            />
+                          </div>
+                          <div className="sm:col-span-2 flex justify-end">
+                            <button
+                              type="button"
+                              disabled={allineaSavingId === id}
+                              onClick={() => void applicaAllineamentoSingolo(item)}
+                              className="btn-primary text-xs py-1.5 px-3 w-full sm:w-auto justify-center"
+                            >
+                              {allineaSavingId === id ? 'Salvo...' : 'Applica'}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              <div className="flex items-center justify-end pt-2 border-t">
+                <button
+                  type="button"
+                  onClick={() => setShowAllineaModal(false)}
+                  className="btn-secondary text-xs"
+                >
+                  Chiudi
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      <ScannerModal
         open={scannerOpen}
         onClose={() => setScannerOpen(false)}
         onConfirm={(name, _qty, details) => {
