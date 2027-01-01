@@ -1145,7 +1145,7 @@ export function calcolaFarmaciNonInUso(medications = [], resData = null) {
   if (!resData || !Array.isArray(medications) || medications.length === 0) return [];
 
   const { nomiFarmaciAttivi, nomiFarmaciSospesi, ospitiAttiviLetti } =
-    raccogliFarmaciAttiviTutti(resData);
+    getFarmaciAttiviCached(resData);
   if (ospitiAttiviLetti === 0 || nomiFarmaciSospesi.length === 0) return [];
 
   const nonInUso = [];
