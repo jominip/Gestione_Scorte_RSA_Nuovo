@@ -279,6 +279,7 @@ function rilevaCategoriaFormaMatch(testo) {
   if (/\bf\b|fial[ae]|flac|fl\b|sciropp|\bsci\.?\b|\bsoluz|\bsol\.?\b|\bsosp/.test(t)) {
     return /sciropp|\bsci\.?\b|\bsoluz|\bsol\.?\b|\bsosp/.test(t) ? 'LIQUIDI' : 'FL_FIALE';
   }
+  if (/suppost/.test(t)) return 'SUPPOSTE';
   if (/\bcp\b|\bcpr\b|\bcps\b|compres|capsul/.test(t)) return 'COMPRESSE';
   return '';
 }
