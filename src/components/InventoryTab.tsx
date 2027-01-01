@@ -987,14 +987,14 @@ const countAnomalieAllinea = useMemo(() => {
     }
   };
 
-  useEffect(() => {
+useEffect(() => {
     if (category !== 'farmaco') return;
     let isMounted = true;
 
     async function checkDistribuzione() {
       try {
-        const res = await caricaStatoTerapie();
-        if (!res.success || !res.data) return;
+        const res = await caricaStatoTerapieConCache();
+        if (!res || !res.success || !res.data) return;
 
         const resDistribuzione = calcolaDistribuzionePianiCompleta(medications, res.data);
         const tuttiGliAvvisi = [...resDistribuzione.avvisiQuindicinali, ...resDistribuzione.avvisiMensili];
@@ -1028,11 +1028,22 @@ const countAnomalieAllinea = useMemo(() => {
     }
   };
 
+  const lottiSyncKey = useMemo(() => {
+    if (category !== 'farmaco') return '';
+    return medications
+      .filter((m) => m && m.category === 'farmaco')
+      .map(
+        (m) =>
+          `${m.id}:${m.qty_pt || 0},${m.qty_1 || 0},${m.qty_2 || 0},${m.qty_3 || 0},${m.qty_pl || 0}`
+      )
+      .join('|');
+  }, [category, medications]);
+
   useEffect(() => {
     if (category === 'farmaco') {
       loadLotti();
     }
-  }, [category, medications]);
+  }, [category, lottiSyncKey]);
 
   const lottiByMedId = useMemo(() => {
     const map = new Map<string, LottoScadenza[]>();
