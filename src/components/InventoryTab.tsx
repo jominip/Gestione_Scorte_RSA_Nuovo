@@ -1826,8 +1826,8 @@ useEffect(() => {
       .map((x) => x.it);
     }, [medications, category, sezioniDb, eliminati]);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+const filtered = useMemo(() => {
+    const q = deferredSearch.trim().toLowerCase();
     let result = fullList.filter((m) => {
       const matchesSearch = !q || (
         m.active_ingredient.toLowerCase().includes(q) ||
@@ -1843,14 +1843,15 @@ useEffect(() => {
       } else {
         if (!matchesSearch) return false;
       }
-      
-      const isLow = isBelowThreshold(m);
-      const ordInfo = category === 'farmaco' ? ordiniDaGiacenza.byId[m.id] : undefined;
-      const hasOrderNeed = category === 'farmaco'
-        ? (ordInfo ? ordInfo.totalToOrder > 0 : getOrderDeficit(m).total > 0)
-        : false;
 
-      if (showLowOnly && !isLow && !hasOrderNeed) return false;
+      if (showLowOnly) {
+        const isLow = isBelowThreshold(m);
+        const ordInfo = category === 'farmaco' ? ordiniDaGiacenza.byId[m.id] : undefined;
+        const hasOrderNeed = category === 'farmaco'
+          ? (ordInfo ? ordInfo.totalToOrder > 0 : getOrderDeficit(m).total > 0)
+          : false;
+        if (!isLow && !hasOrderNeed) return false;
+      }
       if (showAltreOnly && !isAntibiotic(m) && !isTopico(m)) return false;
 
       if (floorFilter === 'mc' && (m.qty_mc || 0) <= 0) return false;
@@ -1876,7 +1877,7 @@ useEffect(() => {
     }
 
     return result;
- }, [fullList, search, showHidden, showLowOnly, showAltreOnly, floorFilter, totSortOrder]);
+  }, [fullList, deferredSearch, showHidden, showLowOnly, showAltreOnly, floorFilter, totSortOrder, category, ordiniDaGiacenza]);
 
   const handleToggleTotSort = () => {
     setTotSortOrder((prev) => {
