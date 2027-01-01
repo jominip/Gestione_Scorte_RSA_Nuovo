@@ -639,33 +639,62 @@ const farmaciOspite = [];
         return { modo: 'multidose', scatoleFisse: nMesi, fabbisogno: nMesi, packSize: 1 };
       }
 
-      // 8. Compresse, capsule e bustine orali con calcolo dei giorni effettivi
+// 8. Compresse, capsule e bustine orali con calcolo dei giorni effettivi
       const calcolaGiorniEffettivi = () => {
         if (typeof riga.gs === 'string' && /^[01]{7}$/.test(riga.gs)) {
-          const nGg = (riga.gs.match(/1/g) || []).length;
-          return nGg > 0 ? Math.ceil((nGg * giorniPeriodo) / 7) : 0;
+          const mappaBitDay = [1, 2, 3, 4, 5, 6, 0]; // Lun..Dom
+          const giorniSet = new Set();
+          for (let i = 0; i < 7; i++) {
+            if (riga.gs[i] === '1') giorniSet.add(mappaBitDay[i]);
+          }
+          return giorniSet.size > 0 ? contaGiorniSettimanaNelPeriodo(giorniSet, giorniPeriodo) : 0;
         }
         if (typeof riga.ev === 'number' && riga.ev > 0) return Math.ceil(giorniPeriodo / riga.ev);
         if (Array.isArray(riga.gd) && riga.gd.length > 0) return riga.gd.length * nMesi;
         if (typeof riga.vm === 'number' && riga.vm > 0) return riga.vm * nMesi;
         if (fr === 'alt' || fr === 'g2') return Math.ceil(giorniPeriodo / 2);
         if (fr === 'g3' || fr === 'h72') return Math.ceil(giorniPeriodo / 3);
-        if (fr === 's1' || fr === 'g7') return Math.ceil(giorniPeriodo / 7);
+        if (fr === 's1' || fr === 'g7') return contaGiorniSettimanaNelPeriodo(new Set([1]), giorniPeriodo);
         if (fr === 's2') return Math.ceil((2 * giorniPeriodo) / 7);
         if (fr === 'm1') return 1 * nMesi;
         if (fr === 'm2') return 2 * nMesi;
-        if (/gg\s*altern|giorni\s*altern|ogni\s*2\s*giorn/i.test(lower)) return Math.ceil(giorniPeriodo / 2);
-        if (/ogni\s*3\s*giorn|ogni\s*72\s*or/i.test(lower)) return Math.ceil(giorniPeriodo / 3);
-        if (/ogni\s*7\s*giorn/i.test(lower)) return Math.ceil(giorniPeriodo / 7);
-        if (/dal\s*lun(?:ed[iì])?\s*al\s*mar/i.test(lower)) return Math.ceil((2 * giorniPeriodo) / 7);
-        if (/dal\s*lun(?:ed[iì])?\s*al\s*mer/i.test(lower)) return Math.ceil((3 * giorniPeriodo) / 7);
-        if (/dal\s*lun(?:ed[iì])?\s*al\s*gio/i.test(lower)) return Math.ceil((4 * giorniPeriodo) / 7);
-        if (/dal\s*lun(?:ed[iì])?\s*al\s*ven/i.test(lower)) return Math.ceil((5 * giorniPeriodo) / 7);
-        if (/dal\s*lun(?:ed[iì])?\s*al\s*sab/i.test(lower)) return Math.ceil((6 * giorniPeriodo) / 7);
-        if (/dal\s*ven(?:erd[iì])?\s*al\s*dom/i.test(lower)) return Math.ceil((3 * giorniPeriodo) / 7);
-        const mSett = /\b([1-7])\s*(?:gg|giorni|volte|v\.?)\s*(?:a(?:lla)?|\/|x)\s*sett/i.exec(lower);
-        if (mSett) return Math.ceil((parseInt(mSett[1], 10) * giorniPeriodo) / 7);
-        const mMese = /\b([1-9])\s*(?:volte|v\.?)\s*(?:al|\/|x)\s*mese/i.exec(lower);
+
+        // Intervalli testuali e parentesi (...)
+        if (/gg\s*altern|giorni\s*altern|1\s*giorno\s*s[iì]\s*e\s*1\s*no|ogni\s*2\s*giorn/i.test(testoFreq)) return Math.ceil(giorniPeriodo / 2);
+        if (/ogni\s*72\s*or/i.test(testoFreq)) return Math.ceil(giorniPeriodo / 3);
+        const mOgniNGg = /\bogni\s*(\d{1,2})\s*(?:gg|giorn[io]?)\b/i.exec(testoFreq);
+        if (mOgniNGg) {
+          const step = parseInt(mOgniNGg[1], 10);
+          if (step === 15) return 2 * nMesi;
+          if (step === 30 || step === 31) return 1 * nMesi;
+          if (step > 0) return Math.ceil(giorniPeriodo / step);
+        }
+        if (/quindic|ogni\s*2\s*sett/i.test(testoFreq)) return 2 * nMesi;
+        if (/ogni\s*mese|mensil|1\s*(?:v\.?|volta)\s*(?:al|\/)\s*mese/i.test(testoFreq)) return 1 * nMesi;
+
+        // Intervalli settimanali "dal X al Y"
+        if (/dal\s*lun(?:ed[iì])?\s*al\s*mar/i.test(testoFreq)) return Math.ceil((2 * giorniPeriodo) / 7);
+        if (/dal\s*lun(?:ed[iì])?\s*al\s*mer/i.test(testoFreq)) return Math.ceil((3 * giorniPeriodo) / 7);
+        if (/dal\s*lun(?:ed[iì])?\s*al\s*gio/i.test(testoFreq)) return Math.ceil((4 * giorniPeriodo) / 7);
+        if (/dal\s*lun(?:ed[iì])?\s*al\s*ven/i.test(testoFreq)) return Math.ceil((5 * giorniPeriodo) / 7);
+        if (/dal\s*lun(?:ed[iì])?\s*al\s*sab/i.test(testoFreq)) return Math.ceil((6 * giorniPeriodo) / 7);
+        if (/dal\s*ven(?:erd[iì])?\s*al\s*dom/i.test(testoFreq)) return Math.ceil((3 * giorniPeriodo) / 7);
+
+        // Giorni specifici della settimana dentro (...) o nel testo (es. "(Giovedì)", "(Lunedì)", "(Lun, Mer, Ven)")
+        const giorniSpecifici = estraiGiorniSettimanaDaTesto(testoFreq);
+        if (giorniSpecifici.size > 0 && giorniSpecifici.size <= 6) {
+          return contaGiorniSettimanaNelPeriodo(giorniSpecifici, giorniPeriodo);
+        }
+
+        const mSett = /\b([1-7])\s*(?:gg|giorni|volte|v\.?)\s*(?:a(?:lla)?|\/|x)\s*sett/i.exec(testoFreq);
+        if (mSett) {
+          const nVolte = parseInt(mSett[1], 10);
+          if (nVolte === 1) return contaGiorniSettimanaNelPeriodo(new Set([1]), giorniPeriodo);
+          return Math.ceil((nVolte * giorniPeriodo) / 7);
+        }
+        if (/settimanal/i.test(testoFreq)) return contaGiorniSettimanaNelPeriodo(new Set([1]), giorniPeriodo);
+
+        const mMese = /\b([1-9])\s*(?:volte|v\.?)\s*(?:al|\/|x)\s*mese/i.exec(testoFreq);
         if (mMese) return parseInt(mMese[1], 10) * nMesi;
         return giorniPeriodo;
       };
@@ -674,7 +703,7 @@ const farmaciOspite = [];
       if (ggEff <= 0) return null;
 
       const fabb = Math.round(qNum * ggEff * 100) / 100;
-      const pack = overridePack || getPackSizeLocale(nomeCompletoFarmaco);
+      const pack = overridePack || (numPezziDb > 1 ? numPezziDb : getPackSizeLocale(nomeCompletoFarmaco));
       return { modo: 'unita', fabbisogno: fabb, packSize: pack };
     };
 
