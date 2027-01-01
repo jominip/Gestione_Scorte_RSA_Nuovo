@@ -386,7 +386,8 @@ function getGiacenzaTotaleMed(m) {
   if (typeof m.tot === 'number' && isFinite(m.tot)) return Math.max(0, m.tot);
   return Math.max(
     0,
-    Number(m.qty_pt || 0) +
+    Number(m.qty_mc || 0) +
+      Number(m.qty_pt || 0) +
       Number(m.qty_1 || 0) +
       Number(m.qty_2 || 0) +
       Number(m.qty_3 || 0) +
