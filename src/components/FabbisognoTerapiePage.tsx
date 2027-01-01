@@ -955,7 +955,7 @@ const isBandaEsclusa = (bItem: any) => {
                         Verifica Calcoli — {verificaMedico.medico}
                       </h2>
                       <p className="text-xs text-slate-600">
-                        Periodo: {mediciGiorni === 31 ? '1 Mese (31 giorni)' : '2 Mesi (62 giorni)'} · Consumo terapie vs giacenza totale struttura
+                        Periodo: {mediciGiorni === 31 ? '1 Mese (31 giorni)' : '2 Mesi (62 giorni)'} · Giacenza libera al netto della Riserva ACC (TOT − targ_acc)
                       </p>
                     </div>
                     <button
