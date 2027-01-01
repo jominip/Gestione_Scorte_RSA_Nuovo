@@ -36,8 +36,15 @@ export default function FabbisognoTerapiePage({ medications = [], onBack }: Fabb
   // Stati per i 2 sub-tab interni alla pagina a tutto schermo
   const [activeSubTab, setActiveSubTab] = useState<'fabbisogno' | 'medici'>('fabbisogno');
   const [rawStato, setRawStato] = useState<any>(null);
+  const [liveMedications, setLiveMedications] = useState<any[]>(medications);
   const [mediciGiorni, setMediciGiorni] = useState<number>(31);
   const [mediciError, setMediciError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (Array.isArray(medications) && medications.length > 0) {
+      setLiveMedications(prev => (prev.length > 0 ? prev : medications));
+    }
+  }, [medications]);
 
 // Categorie standard Armadio Farmacia
   const CATEGORIE_CONFIG: Record<string, { id: string; label: string; icon: string; ordine: number }> = {
