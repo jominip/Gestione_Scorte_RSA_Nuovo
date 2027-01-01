@@ -2305,6 +2305,152 @@ const handleMoveToNonInUso = async () => {
     }
   };
 
+  const INITIAL_RENDER_LIMIT = 50;
+  const CHUNK_RENDER_STEP = 70;
+  const [renderLimit, setRenderLimit] = useState<number>(INITIAL_RENDER_LIMIT);
+  const prevFilterSigRef = useRef<string>('');
+  const renderLimitRef = useRef<number>(renderLimit);
+  renderLimitRef.current = renderLimit;
+
+  const filterSig = `${category}|${deferredSearch}|${floorFilter}|${showLowOnly}|${showAltreOnly}|${showHidden}|${totSortOrder}`;
+
+  useEffect(() => {
+    const filterChanged = prevFilterSigRef.current !== filterSig;
+    prevFilterSigRef.current = filterSig;
+
+    if (filtered.length <= INITIAL_RENDER_LIMIT) {
+      setRenderLimit(filtered.length);
+      return;
+    }
+
+    if (filterChanged) {
+      setRenderLimit(INITIAL_RENDER_LIMIT);
+    } else if (renderLimitRef.current >= filtered.length) {
+      return;
+    }
+
+    let rafId = 0;
+    let cancelled = false;
+    const step = () => {
+      if (cancelled) return;
+      setRenderLimit((prev) => {
+        const start = filterChanged ? prev : Math.max(prev, INITIAL_RENDER_LIMIT);
+        if (start >= filtered.length) return filtered.length;
+        const next = Math.min(filtered.length, start + CHUNK_RENDER_STEP);
+        if (next < filtered.length && !cancelled) {
+          rafId = window.requestAnimationFrame(step);
+        }
+        return next;
+      });
+    };
+    rafId = window.requestAnimationFrame(step);
+    return () => {
+      cancelled = true;
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [filtered, filterSig]);
+
+  useEffect(() => {
+    const handleBeforePrint = () => {
+      flushSync(() => {
+        setRenderLimit(filtered.length);
+      });
+    };
+    window.addEventListener('beforeprint', handleBeforePrint);
+    return () => window.removeEventListener('beforeprint', handleBeforePrint);
+  }, [filtered.length]);
+
+  const visibleRows = useMemo(
+    () => filtered.slice(0, renderLimit),
+    [filtered, renderLimit]
+  );
+
+  const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+
+  const handlersRef = useRef<any>(null);
+  handlersRef.current = {
+    handleUpdateVirtualOrDb,
+    toggleSelectOne,
+    handleToggleRowOrder,
+    openTransfer,
+    handleProtectedAction,
+    handleElimina,
+    saveRename,
+    FLOORS,
+  };
+
+  const onRowToggleSelect = useCallback((id: string) => {
+    handlersRef.current.toggleSelectOne(id);
+  }, []);
+  const onRowUpdateMed = useCallback((med: any, updates: any) => {
+    handlersRef.current.handleUpdateVirtualOrDb(med, updates);
+  }, []);
+  const onRowToggleOrder = useCallback((med: any) => {
+    handlersRef.current.handleToggleRowOrder(med);
+  }, []);
+  const onRowOpenTransfer = useCallback((med: any) => {
+    handlersRef.current.openTransfer(med);
+  }, []);
+  const onRowOpenMoveNonInUso = useCallback((med: any) => {
+    handlersRef.current.handleProtectedAction(() => {
+      setMoveError('');
+      const floors = handlersRef.current.FLOORS;
+      const primoConScorte = floors.find((f: any) => (med[f.key] || 0) > 0);
+      setMoveFrom(primoConScorte ? primoConScorte.key : 'qty_pt');
+      setMoveQty('1');
+      setMoveScad('');
+      setMoveNonInUso(med);
+    });
+  }, []);
+  const onRowToggleHidden = useCallback((med: any) => {
+    handlersRef.current.handleProtectedAction(() =>
+      handlersRef.current.handleUpdateVirtualOrDb(med, { hidden: !med.hidden })
+    );
+  }, []);
+  const onRowRequestDelete = useCallback((id: string) => {
+    handlersRef.current.handleProtectedAction(() => setDeleteId(id));
+  }, []);
+  const onRowConfirmDelete = useCallback((med: any) => {
+    handlersRef.current.handleProtectedAction(() => {
+      handlersRef.current.handleElimina(med);
+      setDeleteId(null);
+    });
+  }, []);
+  const onRowCancelDelete = useCallback(() => {
+    setDeleteId(null);
+  }, []);
+  const onRowTogglePopoverLotto = useCallback((id: string | null) => {
+    setActivePopoverLottoId(id);
+  }, []);
+  const onRowOpenScadenzeTab = useCallback(() => {
+    setShowScadenzeTab(true);
+  }, []);
+  const onRowToggleSectionEdit = useCallback((id: string | null) => {
+    setSectionEditId(id);
+  }, []);
+  const onRowSelectSection = useCallback((med: any, newSection: string) => {
+    setSectionEditId(null);
+    handlersRef.current.handleProtectedAction(() =>
+      handlersRef.current.handleUpdateVirtualOrDb(med, { section: newSection })
+    );
+  }, []);
+  const onRowStartRenameSection = useCallback((sectionKey: string, currentLabel: string) => {
+    handlersRef.current.handleProtectedAction(() => {
+      setRenameKey(sectionKey);
+      setRenameVal(currentLabel);
+      setSectionError('');
+    });
+  }, []);
+  const onRowRenameValChange = useCallback((val: string) => {
+    setRenameVal(val);
+  }, []);
+  const onRowSaveRename = useCallback(() => {
+    handlersRef.current.saveRename();
+  }, []);
+  const onRowCancelRename = useCallback(() => {
+    setRenameKey(null);
+  }, []);
+
   const nameCol = category === 'farmaco' ? 'Principio Attivo' : 'Nome Presidio';
 
   if (showScadenzeTab && category === 'farmaco') {
