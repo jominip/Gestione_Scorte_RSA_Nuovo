@@ -160,6 +160,19 @@ function trovaOverridePack(overrides, nomeCompletoFarmaco, chiaveNorm) {
   return undefined;
 }
 
+function getPackSizeDaProntuario(med) {
+  if (!med) return 0;
+  const res = trovaFormulazioneProntuario({
+    prontuarioKey: med.prontuario_key,
+    principioAttivo: med.active_ingredient || med.principio_attivo || '',
+    nomeCommerciale: med.commercial_name || med.nome_commerciale || '',
+    dosaggio: med.dosage || med.dosaggio || '',
+    itemType: med.item_type || med.type || med.tipo || '',
+  });
+  const pk = Number(res?.packSize || 0);
+  return Number.isFinite(pk) && pk > 0 ? pk : 0;
+}
+
 // Dizionario clinico Principi Attivi <-> Nomi Commerciali (allineato al Prontuario RSA)
 const SINONIMI_FARMACI_RSA = [
   ['furosemide', 'lasix'],
