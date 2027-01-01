@@ -168,7 +168,7 @@ const SINONIMI_ALERT_RSA = [
   ['irbesartan', 'aprovel', 'karvea'],
   ['valsartan', 'tareg', 'rixil'],
   ['losartan', 'lortaan'],
-  ['olmesartan', 'olmetec', 'olprezide'],
+  ['olmesartan', 'olmetec'],
   ['perindopril', 'coversyl', 'procaptan'],
   ['enalapril', 'enapren'],
   ['lisinopril', 'zestril'],
