@@ -245,8 +245,22 @@ function matchTokenSicuroAlert(tok, testo) {
 }
 
 function matchSinonimoAlert(med, chiaveLow) {
-  const testoMed = `${med.active_ingredient || ''} ${med.commercial_name || ''}`.toLowerCase();
-  for (const gruppo of SINONIMI_ALERT_RSA) {
+  const paRaw = String(med.active_ingredient || '');
+  const ncRaw = String(med.commercial_name || '');
+  const testoMed = `${paRaw} ${ncRaw}`.toLowerCase();
+  const medCombinato =
+    paRaw.includes('+') ||
+    testoSembraCombinato(paRaw) ||
+    testoSembraCombinato(ncRaw);
+  const chiaveCombinata =
+    chiaveLow.includes('+') || testoSembraCombinato(chiaveLow);
+  const gruppi = getGruppiSinonimiUnificati(SINONIMI_ALERT_RSA);
+
+  for (const gruppo of gruppi) {
+    const gruppoCombinato = gruppo.some(
+      (term) => term.includes('+') || testoSembraCombinato(term)
+    );
+    if ((medCombinato || chiaveCombinata) && !gruppoCombinato) continue;
     const inMed = gruppo.some((term) => matchTokenSicuroAlert(term, testoMed));
     if (!inMed) continue;
     if (gruppo.some((term) => matchTokenSicuroAlert(term, chiaveLow))) return true;
