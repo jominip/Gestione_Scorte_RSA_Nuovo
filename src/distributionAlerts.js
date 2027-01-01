@@ -81,6 +81,15 @@ function getPackSizePerArmadio(med, unita, manualOverrides) {
   }
   const pSize = Number(med.pack_size || med.pezzi_confezione || 0);
   if (pSize > 1) return pSize;
+  const formProntuario = trovaFormulazioneProntuario({
+    prontuarioKey: med.prontuario_key,
+    principioAttivo: med.active_ingredient || '',
+    nomeCommerciale: med.commercial_name && med.commercial_name !== '—' ? med.commercial_name : '',
+    dosaggio: med.dosage && med.dosage !== '—' ? med.dosage : '',
+    itemType: med.item_type || '',
+  });
+  const packProntuario = Number(formProntuario?.packSize || 0);
+  if (Number.isFinite(packProntuario) && packProntuario > 0) return packProntuario;
   if (unitLower === 'fl') return 1;
   if (unitLower === 'penne' || /insulina|lantus|humalog|novorapid|tresiba|toujeo|abasaglar|fiasp|apidra|levemir|solostar/i.test(info)) return 5;
   if (/clexane|enoxaparina|seledie|fraxiparina/i.test(info)) return /6000|8000|10000/.test(info) ? 10 : 6;
